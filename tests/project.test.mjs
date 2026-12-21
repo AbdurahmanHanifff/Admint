@@ -13,3 +13,12 @@ test('admin demo warns it is public and not a protected console', () => { assert
 test('mobile layout and keyboard focus styles exist', () => { const css = source('app/globals.css'); assert.match(css,/@media\(max-width:600px\)/); assert.match(css,/focus-visible/); });
 test('database design includes append-only ledger and idempotent payout protection', () => { const sql = source('docs/database/001_core_schema.sql'); assert.match(sql,/reward_ledger_immutable/); assert.match(sql,/BEFORE UPDATE OR DELETE ON reward_ledger/); assert.match(sql,/idempotency_key text NOT NULL UNIQUE/); assert.match(sql,/wallet_challenges/); assert.match(sql,/consumed_at timestamptz/); });
 test('backend contract explicitly forbids trusting client reward claims', () => { const doc = source('docs/BACKEND_API_CONTRACT.md'); assert.match(doc,/Never trust a browser timer or client-side completion flag/); assert.match(doc,/server-calculated ledger summary/); assert.match(doc,/Never request a seed phrase or private key/); });
+
+test('draft hardening migration enforces wallet ownership and ledger integrity', () => {
+  const sql = source('docs/database/002_hardening_draft.sql');
+  assert.match(sql,/FOREIGN KEY \(user_id, wallet_id\)/);
+  assert.match(sql,/reward_ledger_event_sign_check/);
+  assert.match(sql,/audit_events_immutable/);
+  assert.match(sql,/payout_status_transition_guard/);
+  assert.match(sql,/does not implement payout execution/i);
+});
