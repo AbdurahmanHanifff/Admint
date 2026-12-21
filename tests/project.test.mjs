@@ -36,3 +36,8 @@ test('wallet preview tracks account and network changes without signing', () => 
   assert.match(wallet,/removeListener/);
   assert.doesNotMatch(wallet,/personal_sign|eth_signTypedData|eth_sendTransaction/);
 });
+
+test('local Node runtime matches the CI Node major version', () => {
+  assert.equal(source('.nvmrc').trim(),'22');
+  assert.match(pkg.engines.node,/>=20\.9/);
+});
