@@ -28,3 +28,11 @@ test('baseline response security headers include restrictive CSP directives', ()
   for (const directive of ["default-src 'self'","object-src 'none'","frame-ancestors 'none'","base-uri 'self'","form-action 'self'"]) assert.ok(config.includes(directive),directive);
   assert.match(config,/Content-Security-Policy/);
 });
+
+test('wallet preview tracks account and network changes without signing', () => {
+  const wallet = source('components/wallet-connect.tsx');
+  assert.match(wallet,/accountsChanged/);
+  assert.match(wallet,/chainChanged/);
+  assert.match(wallet,/removeListener/);
+  assert.doesNotMatch(wallet,/personal_sign|eth_signTypedData|eth_sendTransaction/);
+});
