@@ -15,6 +15,7 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  outputFileTracingIncludes: { '/**': ['./certs/*'] },
   reactStrictMode: true,
   async headers() {
     return [
