@@ -1,0 +1,122 @@
+// Runs the built app against a real, already-migrated PostgreSQL database.
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import pg from 'pg';
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
+
+const PORT = 3123;
+const BASE = `http://localhost:${PORT}`;
+const run = Date.now();
+const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+let server;
+
+before(async () => {
+  await db.connect();
+  await db.query('DELETE FROM rate_limits');
+  server = spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], {
+    env: { ...process.env, APP_ORIGIN: BASE, INSECURE_COOKIES: '1' },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  for (let i = 0; i < 100; i++) {
+    if (await fetch(`${BASE}/api/health`).then((r) => r.ok, () => false)) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error('server did not start');
+});
+after(async () => { server?.kill(); await db.end(); });
+
+function client() {
+  let cookie = '';
+  const call = async (path, body, origin = BASE) => {
+    const r = await fetch(BASE + path, {
+      method: body ? 'POST' : 'GET',
+      redirect: 'manual',
+      headers: { cookie, ...(body ? { origin, 'content-type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const set = r.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0];
+    const text = await r.text();
+    return { status: r.status, body: r.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text };
+  };
+  return call;
+}
+
+async function account(name, role) {
+  const call = client();
+  const email = `${name}-${run}@example.test`;
+  const r = await call('/api/auth/signup', { email, password: 'correct-horse-battery', role });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return Object.assign(call, { email });
+}
+
+const rewind = (viewId) => db.query("UPDATE ad_views SET started_at = started_at - interval '1 minute' WHERE id=$1", [viewId]);
+const draft = { name: 'Launch', message: 'Hello <script>alert(1)</script>', durationSeconds: 5, rewardPoints: 7, viewLimit: 1 };
+let advertiser, admin, viewer, viewer2, campaignId;
+
+test('accounts: admin cannot be self-assigned, cross-origin writes are refused', async () => {
+  advertiser = await account('adv', 'advertiser');
+  admin = await account('admin', 'admin');
+  viewer = await account('viewer', 'viewer');
+  viewer2 = await account('viewer2', 'viewer');
+  assert.equal((await db.query('SELECT role FROM users WHERE email=$1', [admin.email])).rows[0].role, 'viewer');
+  await db.query("UPDATE users SET role='admin' WHERE email=$1", [admin.email]);
+  assert.equal((await viewer('/api/auth/logout', {}, 'https://evil.example')).status, 403);
+  assert.equal((await client()('/api/auth/login', { email: viewer.email, password: 'wrong-password' })).status, 401);
+  assert.equal((await client()('/api/auth/login', { email: viewer.email, password: 'correct-horse-battery' })).status, 200);
+});
+
+test('campaign review: only an admin approves', async () => {
+  assert.equal((await viewer('/api/campaigns', draft)).status, 403);
+  assert.equal((await advertiser('/api/campaigns', { ...draft, link: 'javascript:alert(1)' })).status, 400);
+  campaignId = (await advertiser('/api/campaigns', draft)).body.id;
+  assert.equal((await viewer('/api/views/start', { campaignId })).status, 409);
+  assert.equal((await advertiser('/api/campaigns/status', { id: campaignId, action: 'submit' })).status, 200);
+  assert.equal((await advertiser('/api/campaigns/status', { id: campaignId, action: 'approve' })).status, 403);
+  assert.equal((await viewer('/admin')).status, 404);
+  const queue = await admin('/admin');
+  assert.ok(queue.body.includes('Launch'));
+  assert.ok(!queue.body.includes('<script>alert(1)'), 'message must be escaped');
+  assert.equal((await admin('/api/campaigns/status', { id: campaignId, action: 'approve' })).status, 200);
+});
+
+test('rewards: server enforces time, single claim, ownership and view limit', async () => {
+  const a = (await viewer('/api/views/start', { campaignId })).body.viewId;
+  const b = (await viewer2('/api/views/start', { campaignId })).body.viewId;
+  assert.equal((await viewer('/api/views/complete', { viewId: a })).status, 409, 'too early');
+  await rewind(a);
+  await rewind(b);
+  assert.equal((await viewer2('/api/views/complete', { viewId: a })).status, 404, "someone else's view");
+  const results = await Promise.all([
+    viewer('/api/views/complete', { viewId: a }),
+    viewer('/api/views/complete', { viewId: a }),
+    viewer2('/api/views/complete', { viewId: b }),
+  ]);
+  assert.equal(results.filter((r) => r.status === 200).length, 1, 'view_limit is 1');
+  const total = await db.query('SELECT count(*)::int AS n, sum(points)::int AS p FROM point_ledger l JOIN ad_views v ON v.id=l.view_id WHERE v.campaign_id=$1', [campaignId]);
+  assert.deepEqual(total.rows[0], { n: 1, p: 7 });
+  await assert.rejects(db.query('DELETE FROM point_ledger'), /append-only/);
+});
+
+test('wallet: a real signature verifies once and cannot be taken over', async () => {
+  const wallet = privateKeyToAccount(generatePrivateKey());
+  const ask = (who) => who('/api/wallet/challenge', { address: wallet.address, chainId: '0x89' });
+  const first = (await ask(viewer)).body;
+  const other = privateKeyToAccount(generatePrivateKey());
+  assert.equal((await viewer('/api/wallet/verify', { challengeId: first.challengeId, signature: await other.signMessage({ message: first.message }) })).status, 400);
+  const second = (await ask(viewer)).body;
+  const signature = await wallet.signMessage({ message: second.message });
+  assert.equal((await viewer2('/api/wallet/verify', { challengeId: second.challengeId, signature })).status, 409, 'wrong user');
+  assert.equal((await viewer('/api/wallet/verify', { challengeId: second.challengeId, signature })).status, 200);
+  assert.equal((await viewer('/api/wallet/verify', { challengeId: second.challengeId, signature })).status, 409, 'replay');
+  const third = (await ask(viewer2)).body;
+  assert.equal((await viewer2('/api/wallet/verify', { challengeId: third.challengeId, signature: await wallet.signMessage({ message: third.message }) })).status, 409);
+});
+
+test('login is rate limited and pages require sign-in', async () => {
+  let status;
+  for (let i = 0; i < 11; i++) status = (await client()('/api/auth/login', { email: `x-${run}@example.test`, password: 'nope' })).status;
+  assert.equal(status, 429);
+  for (const path of ['/earn', '/advertise', '/admin', '/wallet']) assert.equal((await client()(path)).status, 307, path);
+});

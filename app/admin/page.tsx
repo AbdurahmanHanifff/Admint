@@ -1,2 +1,30 @@
-import Link from 'next/link';
-export default function Admin(){return <><header className="nav"><Link className="brand" href="/">AdMint</Link><span>Operations demo</span></header><main><section className="hero"><span className="pill">Admin preview · No authentication</span><h1>Operational readiness dashboard</h1><p className="muted">This page is public demo UI. It contains no user data and no real administrative controls. Do not treat it as a protected admin console.</p></section><div className="grid">{[['Ad delivery','Disabled'],['Reward ledger','Disabled'],['Crypto payouts','Disabled'],['Advertiser billing','Disabled'],['Wallet ownership verification','Not implemented'],['Compliance approval','Required']].map(([name,status])=><section className="panel" key={name}><h3>{name}</h3><span className="pill">{status}</span></section>)}</div><section className="panel"><h2>Production gate</h2><p>Implement server-side authorization, role separation, immutable financial ledger, idempotent payout processing, reconciliation, alerts, audit logs, and recovery tests before enabling money flows.</p><Link href="/">Back to demo →</Link></section></main></>}
+import { notFound, redirect } from 'next/navigation';
+import CampaignActions from '../../components/campaign-actions';
+import { currentUser } from '../../lib/auth';
+import { db } from '../../lib/db';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Admin() {
+  const user = await currentUser();
+  if (!user) redirect('/login');
+  if (user.role !== 'admin') notFound();
+  const { rows } = await db().query(
+    `SELECT c.id, c.name, c.message, c.link, c.duration_seconds, c.reward_points, c.view_limit, u.email
+     FROM campaigns c JOIN users u ON u.id=c.owner_id WHERE c.status='review' ORDER BY c.created_at`,
+  );
+  return (
+    <section className="panel">
+      <h1>Review queue</h1>
+      {rows.length === 0 && <p className="muted">Nothing waiting for review.</p>}
+      {rows.map((c) => (
+        <article key={c.id} className="item">
+          <b>{c.name}</b> · {c.email}
+          <p className="ad">{c.message}</p>
+          <p className="muted">{c.link ?? 'No link'} · {c.duration_seconds}s · {c.reward_points} points · {c.view_limit} views</p>
+          <CampaignActions id={c.id} actions={['approve', 'reject']} />
+        </article>
+      ))}
+    </section>
+  );
+}

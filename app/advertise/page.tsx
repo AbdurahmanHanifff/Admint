@@ -1,2 +1,35 @@
-import Link from 'next/link';
-export default function Advertise(){return <><header className="nav"><Link className="brand" href="/">AdMint</Link><nav><Link href="/wallet">Wallet preview</Link><Link href="/admin">Operations</Link></nav></header><main><section className="hero"><span className="pill">Advertiser portal preview</span><h1>Plan campaigns with clear guardrails.</h1><p className="muted">Illustrative controls only. Campaigns are not published, billed, or delivered.</p></section><div className="grid"><section className="panel"><h2>Campaign draft</h2><label>Campaign name<br/><input placeholder="Brand awareness campaign" disabled/></label><p><label>Daily budget<br/><input placeholder="Not connected" disabled/></label></p><p><label>Audience targeting<br/><input placeholder="Preview only" disabled/></label></p><button className="button" disabled>Launch campaign (disabled)</button></section><section className="panel"><h2>Campaign metrics</h2><p className="stat">0 live campaigns</p><p className="muted">Reach, impressions and conversions are sample placeholders. No tracking pixels or live ad delivery.</p></section></div><section className="panel"><h2>Before live advertiser access</h2><p>Require organization verification, billing and refund policies, campaign review, ad provider permissions, budget enforcement, fraud monitoring, privacy consent and a server-side audit trail.</p></section></main></>}
+import { redirect } from 'next/navigation';
+import CampaignActions from '../../components/campaign-actions';
+import CampaignForm from '../../components/campaign-form';
+import { currentUser } from '../../lib/auth';
+import { db } from '../../lib/db';
+
+export const dynamic = 'force-dynamic';
+
+const NEXT: Record<string, string[]> = { draft: ['submit'], approved: ['pause'], paused: ['resume'] };
+
+export default async function Advertise() {
+  const user = await currentUser();
+  if (!user) redirect('/login');
+  if (user.role !== 'advertiser') return <section className="panel"><h1>Advertiser accounts only</h1><p>Sign in with an advertiser account to manage campaigns.</p></section>;
+  const { rows } = await db().query(
+    'SELECT id, name, status, views_used, view_limit, reward_points FROM campaigns WHERE owner_id=$1 ORDER BY created_at DESC',
+    [user.id],
+  );
+  return (
+    <>
+      <section className="panel narrow"><h1>New campaign</h1><p className="muted">Test mode: nothing is billed.</p><CampaignForm /></section>
+      <section className="panel">
+        <h2>My campaigns</h2>
+        {rows.length === 0 && <p className="muted">No campaigns yet.</p>}
+        {rows.map((c) => (
+          <article key={c.id} className="item">
+            <b>{c.name}</b> <span className="pill">{c.status}</span>
+            <p className="muted">{c.views_used} of {c.view_limit} views · {c.reward_points} points each</p>
+            <CampaignActions id={c.id} actions={NEXT[c.status] ?? []} />
+          </article>
+        ))}
+      </section>
+    </>
+  );
+}

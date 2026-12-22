@@ -1,9 +1,9 @@
-# Prototype architecture
+# Architecture (test mode)
 
-Next.js App Router frontend with static demo routes and a health endpoint. Wallet connection is client-side read-only EIP-1193 account/chain detection.
+Next.js App Router. Server components read PostgreSQL; writes go through `app/api/*` route handlers that check Origin, session and role. Sessions are random tokens stored hashed; passwords use scrypt. Rewards are written in one transaction that consumes a campaign view and appends to `point_ledger`. Row level security is on with no policies, so only the app's table-owner connection can read data.
+
+## Wallet linking
+Server-issued, single-use, five-minute challenge bound to domain, account, address and chain; signature verified server-side.
 
 ## Explicitly absent
-Production authentication, authorization, database integration, campaign delivery, advertiser payments, reward ledger writes, wallet ownership signature verification, payout provider integration and fraud tooling.
-
-## Wallet linking design gate
-For real linking, generate a cryptographically random server nonce bound to authenticated user + chain + address; store only a hash, expiry and consumed status; require a wallet signature over a domain-separated message including app domain, address, chain ID, nonce and issued/expiry times; recover/verify signer server-side; atomically consume nonce and enforce unique address policy. Reject expired, replayed, wrong-domain, wrong-chain and wrong-user challenges. Never accept client claims of verification.
+Advertiser payments, redeemable rewards, payouts, third-party ad delivery, email verification, fraud detection.

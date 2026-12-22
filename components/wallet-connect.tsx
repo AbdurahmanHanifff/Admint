@@ -1,96 +1,48 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { EVM_NETWORKS, isEvmAddress, shortenAddress } from '../lib/wallet';
-
-type Provider = {
-  request: (args: { method: string }) => Promise<unknown>;
-  on?: (event: string, listener: (...args: unknown[]) => void) => void;
-  removeListener?: (event: string, listener: (...args: unknown[]) => void) => void;
-};
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { send } from '../lib/client';
+import { isEvmAddress } from '../lib/wallet';
 
 declare global {
   interface Window {
-    ethereum?: Provider;
+    ethereum?: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
   }
 }
 
 export default function WalletConnect() {
-  const [address, setAddress] = useState('');
-  const [chain, setChain] = useState('');
-  const [message, setMessage] = useState('Wallet not connected');
+  const router = useRouter();
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  async function verify() {
     const provider = window.ethereum;
-    if (!provider?.on) return;
-
-    const onAccountsChanged = (...args: unknown[]) => {
-      const accounts = args[0];
-      const nextAddress = Array.isArray(accounts) ? accounts[0] : '';
-      if (typeof nextAddress === 'string' && isEvmAddress(nextAddress)) {
-        setAddress(nextAddress);
-        setMessage('Wallet account changed. Display only; ownership is not verified.');
-      } else {
-        setAddress('');
-        setChain('');
-        setMessage('Wallet disconnected or account access revoked.');
-      }
-    };
-
-    const onChainChanged = (...args: unknown[]) => {
-      const chainId = args[0];
-      if (typeof chainId === 'string') {
-        setChain(EVM_NETWORKS[chainId] ?? `Unsupported chain (${chainId})`);
-        setMessage('Wallet network changed. No transaction was sent.');
-      }
-    };
-
-    provider.on('accountsChanged', onAccountsChanged);
-    provider.on('chainChanged', onChainChanged);
-
-    return () => {
-      provider.removeListener?.('accountsChanged', onAccountsChanged);
-      provider.removeListener?.('chainChanged', onChainChanged);
-    };
-  }, []);
-
-  async function connect() {
+    if (!provider) return setMessage('No compatible browser wallet detected.');
+    setBusy(true);
     try {
-      const provider = window.ethereum;
-      if (!provider) {
-        setMessage('No compatible browser wallet detected.');
-        return;
-      }
-
       const accounts = await provider.request({ method: 'eth_requestAccounts' });
+      const address = Array.isArray(accounts) ? accounts[0] : '';
       const chainId = await provider.request({ method: 'eth_chainId' });
-      const account = Array.isArray(accounts) ? accounts[0] : '';
-
-      if (typeof account !== 'string' || !isEvmAddress(account)) {
-        setMessage('Wallet returned an invalid EVM address.');
-        return;
-      }
-      if (typeof chainId !== 'string') {
-        setMessage('Wallet returned an invalid chain identifier.');
-        return;
-      }
-
-      setAddress(account);
-      setChain(EVM_NETWORKS[chainId] ?? `Unsupported chain (${chainId})`);
-      setMessage('Connected for display only. Address ownership is not verified by AdMint.');
-    } catch {
-      setMessage('Connection cancelled or wallet request failed.');
+      if (typeof address !== 'string' || !isEvmAddress(address)) throw new Error('Wallet returned an invalid address.');
+      const challenge = await send<{ challengeId: string; message: string }>('/api/wallet/challenge', { address, chainId });
+      // A plain message signature: no transaction, approval or gas.
+      const signature = await provider.request({ method: 'personal_sign', params: [challenge.message, address] });
+      await send('/api/wallet/verify', { challengeId: challenge.challengeId, signature });
+      setMessage('Wallet verified.');
+      router.refresh();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Cancelled or wallet request failed.');
     }
+    setBusy(false);
   }
 
   return (
     <section className="panel">
-      <h2>Connect a browser wallet</h2>
-      <p className="muted">Read-only EVM account detection. AdMint never asks for seed phrases or private keys.</p>
-      <button className="button" onClick={connect}>Connect wallet</button>
-      {address && <p><b>{shortenAddress(address)}</b> · {chain}</p>}
+      <h1>Verify a wallet</h1>
+      <p className="muted">You will sign a message to prove the wallet is yours. AdMint never asks for seed phrases or private keys.</p>
+      <button className="button" disabled={busy} onClick={verify}>Connect and sign</button>
       <p role="status" aria-live="polite">{message}</p>
-      <p className="muted">No signing, transaction, persistent linking or payouts. Disconnect/revoke site permissions in your wallet settings.</p>
     </section>
   );
 }

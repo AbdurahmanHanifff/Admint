@@ -1,6 +1,6 @@
 # AdMint backend API contract (planning draft)
 
-This document describes intended server endpoints. They are **not implemented** in the demo app.
+This describes the intended production contract. The test-mode routes in `app/api/` cover a smaller version; funding and payout endpoints are **not implemented**.
 
 ## Identity and wallet proof
 - `POST /api/v1/auth/wallet/challenge`: authenticated session; accepts address and chain ID; returns one-time nonce, exact signing message, domain and expiry.

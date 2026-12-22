@@ -1,34 +1,37 @@
 # AdMint
 
-AdMint is an advertiser-funded rewards marketplace prototype built with Next.js, React and TypeScript. This repository contains a **demo application only**. It does not serve real ads, create redeemable earnings, verify wallet ownership, or send cryptocurrency.
+AdMint is an advertiser-funded rewards marketplace built with Next.js, TypeScript and PostgreSQL. It runs in **test mode**: rewards are non-redeemable test points. It does not serve paid ads, create redeemable earnings, bill advertisers, or send cryptocurrency.
 
-## Requirements
-- Node.js 20.9+ (Node 22 recommended)
-- npm
+## What works
+- Email and password accounts (viewer, advertiser, admin)
+- Advertisers draft, submit, pause and resume campaigns; admins approve or reject
+- Viewers read a sponsored message for a server-enforced minimum time and earn test points (once per campaign per day, 20 views a day)
+- Append-only point ledger and view limits that cannot be overspent
+- Wallet ownership verification by signed message (Ethereum, Polygon, Arbitrum One, Base; ordinary wallets only, not smart-contract wallets)
 
 ## Run locally
+Needs Node.js 20.9+ (22 recommended) and PostgreSQL 14+.
 ```bash
 npm install
+export DATABASE_URL=postgres://user:password@localhost:5432/admint
+npm run db:migrate
 npm run dev
 ```
-Open http://localhost:3000.
+Open http://localhost:3000. To make an admin, sign up, then run `npm run make-admin -- you@example.com`.
+
+## Deploying a test instance
+Set `DATABASE_URL` and `APP_ORIGIN` on the host and run `npm run db:migrate` once. Use TLS to the database.
 
 ## Checks
 ```bash
-npm run verify
-npm test
-npm run typecheck
-npm run build
+npm run verify && npm test && npm run typecheck && npm run build
+npm run db:migrate && npm run test:e2e   # use a throwaway database
 ```
 
-## Demo routes
-- `/` viewer demo with non-redeemable sample points
-- `/advertise` advertiser portal preview
-- `/admin` public operations preview (not a protected admin console)
-- `/wallet` read-only injected EVM wallet connection preview
-- `/api/health` reports demo status
+## Known limits
+- The timer proves time passed, not that a person paid attention. Anyone can create several accounts, so points must not gain value without real anti-fraud checks.
+- No email verification or password reset.
+- Signup rate limiting is global; add per-IP limits at your host.
 
-## Safety boundary
-No browser code can write financial ledger records. No private keys or seed phrases are collected. Wallet connection alone does **not** prove ownership. No live campaign delivery, real rewards, payouts, escrow, or crypto transfers are implemented. Do not deploy with real funds until authentication, server-side wallet signature verification, ledger controls, fraud monitoring, provider approvals, legal/compliance review, and end-to-end tests are complete.
-
-See `SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/LAUNCH_CHECKLIST.md`, `docs/FINANCIAL_DATA_REVIEW.md` and `docs/GO_LIVE_RUNBOOK.md` for risk and launch gates. The SQL files under `docs/database/` are design drafts only; migration `002_hardening_draft.sql` is not approved for production use.
+## Before any real money
+An ad provider that explicitly permits crypto rewards, legal and compliance review, a payout provider, fraud controls, and an independent security review. See `SECURITY.md` and `docs/LAUNCH_CHECKLIST.md`. The SQL in `docs/database/` is an earlier design draft; the live schema is in `db/migrations/`.

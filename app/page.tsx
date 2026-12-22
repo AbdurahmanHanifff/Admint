@@ -1,2 +1,23 @@
 import Link from 'next/link';
-export default function Home(){return <><header className="nav"><div className="brand">AdMint</div><nav><Link href="/advertise">Advertisers</Link><Link href="/admin">Admin demo</Link><Link href="/wallet">Connect wallet</Link></nav></header><main><section className="hero"><span className="pill">Prototype · No real money</span><h1>Attention has value.<br/>Make sponsored viewing transparent.</h1><p className="muted">AdMint explores a marketplace where advertisers sponsor content and viewers may earn rewards. This preview uses fictional campaigns and non-redeemable demo points.</p><Link className="button" href="/advertise">Explore advertiser portal</Link></section><div className="grid"><section className="panel"><h2>Viewer demo</h2><div className="stat">125 demo points</div><p className="muted">Illustrative balance only. Not money, not redeemable, and not linked to an account.</p><Link href="/wallet">Wallet connection preview →</Link></section><section className="panel"><h2>Advertiser portal</h2><p>Preview campaign planning, estimated reach and campaign status UI. No campaign can be funded or delivered.</p><Link href="/advertise">Open portal →</Link></section><section className="panel"><h2>Operations preview</h2><p>View demo status indicators and launch gates. No privileged admin actions are available.</p><Link href="/admin">Open admin preview →</Link></section></div><section className="panel"><h2>Safety notice</h2><p>AdMint is not a live ad network or financial service. Never share seed phrases or private keys. Wallet connection does not verify address ownership. Real advertising, reward accounting, and payouts remain disabled pending backend security, provider approval, legal review and testing.</p></section></main><footer className="footer">AdMint · Demo environment only</footer></>}
+
+export default function Home() {
+  return (
+    <>
+      <section className="hero">
+        <span className="pill">Test mode · No real money</span>
+        <h1>Attention has value.<br />Make sponsored viewing transparent.</h1>
+        <p className="muted">Advertisers publish sponsored messages. Viewers read them and collect test points, which cannot be redeemed.</p>
+        <Link className="button" href="/login">Create an account</Link>
+      </section>
+      <div className="grid">
+        <section className="panel"><h2>Viewers</h2><p>Watch approved campaigns and see your test-point history.</p><Link href="/earn">Start earning →</Link></section>
+        <section className="panel"><h2>Advertisers</h2><p>Draft campaigns, set view limits and submit them for review.</p><Link href="/advertise">My campaigns →</Link></section>
+        <section className="panel"><h2>Wallet</h2><p>Prove you control a wallet by signing a message. Nothing is sent or charged.</p><Link href="/wallet">Link a wallet →</Link></section>
+      </div>
+      <section className="panel">
+        <h2>Safety notice</h2>
+        <p>AdMint is not a live ad network or financial service. Payouts are disabled. Never share seed phrases or private keys.</p>
+      </section>
+    </>
+  );
+}

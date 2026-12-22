@@ -1,2 +1,23 @@
-import Link from 'next/link';import WalletConnect from '../../components/wallet-connect';
-export default function Wallet(){return <><header className="nav"><Link className="brand" href="/">AdMint</Link><nav><Link href="/advertise">Advertisers</Link></nav></header><main><section className="hero"><span className="pill">Wallet connection preview</span><h1>Your wallet stays yours.</h1><p className="muted">This feature detects an injected EVM wallet only. It does not verify ownership or enable earnings and withdrawals.</p></section><WalletConnect/><section className="panel"><h2>Networks recognized</h2><p>Ethereum · Polygon · Arbitrum One · Base</p><p className="muted">Recognizing a chain ID does not confirm USDT contract availability or payout support.</p></section></main></>}
+import { redirect } from 'next/navigation';
+import WalletConnect from '../../components/wallet-connect';
+import { currentUser } from '../../lib/auth';
+import { db } from '../../lib/db';
+import { shortenAddress } from '../../lib/wallet';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Wallet() {
+  const user = await currentUser();
+  if (!user) redirect('/login');
+  const { rows } = await db().query('SELECT address FROM wallets WHERE user_id=$1 ORDER BY verified_at DESC', [user.id]);
+  return (
+    <>
+      <WalletConnect />
+      <section className="panel">
+        <h2>Verified wallets</h2>
+        {rows.length === 0 ? <p className="muted">None yet.</p> : <ul>{rows.map((w) => <li key={w.address}>{shortenAddress(w.address)}</li>)}</ul>}
+        <p className="muted">Payouts are disabled. A verified wallet does not entitle you to any money or tokens.</p>
+      </section>
+    </>
+  );
+}
