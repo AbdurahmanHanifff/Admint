@@ -11,9 +11,14 @@ export default async function Admin() {
   if (user.role !== 'admin') notFound();
   const { rows } = await db().query(
     `SELECT c.id, c.name, c.message, c.link, c.duration_seconds, c.reward_points, c.view_limit, u.email
-     FROM campaigns c JOIN users u ON u.id=c.owner_id WHERE c.status='review' ORDER BY c.created_at`,
+     FROM campaigns c JOIN users u ON u.id=c.owner_id WHERE c.status='review' ORDER BY c.created_at LIMIT 100`,
+  );
+  const live = await db().query(
+    `SELECT c.id, c.name, c.message, c.status, c.views_used, c.view_limit FROM campaigns c
+     WHERE c.status IN ('approved','paused') ORDER BY c.approved_at DESC LIMIT 100`,
   );
   return (
+    <>
     <section className="panel">
       <h1>Review queue</h1>
       {rows.length === 0 && <p className="muted">Nothing waiting for review.</p>}
@@ -26,5 +31,18 @@ export default async function Admin() {
         </article>
       ))}
     </section>
+    <section className="panel">
+      <h2>Live and paused</h2>
+      {live.rows.length === 0 && <p className="muted">No live campaigns.</p>}
+      {live.rows.map((c) => (
+        <article key={c.id} className="item">
+          <b>{c.name}</b> <span className="pill">{c.status}</span>
+          <p className="ad">{c.message}</p>
+          <p className="muted">{c.views_used} of {c.view_limit} views</p>
+          <CampaignActions id={c.id} actions={['takedown']} />
+        </article>
+      ))}
+    </section>
+    </>
   );
 }

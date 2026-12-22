@@ -11,6 +11,8 @@ declare global {
   }
 }
 
+const toHex = (value: string) => '0x' + Array.from(new TextEncoder().encode(value), (b) => b.toString(16).padStart(2, '0')).join('');
+
 export default function WalletConnect() {
   const router = useRouter();
   const [message, setMessage] = useState('');
@@ -27,7 +29,7 @@ export default function WalletConnect() {
       if (typeof address !== 'string' || !isEvmAddress(address)) throw new Error('Wallet returned an invalid address.');
       const challenge = await send<{ challengeId: string; message: string }>('/api/wallet/challenge', { address, chainId });
       // A plain message signature: no transaction, approval or gas.
-      const signature = await provider.request({ method: 'personal_sign', params: [challenge.message, address] });
+      const signature = await provider.request({ method: 'personal_sign', params: [toHex(challenge.message), address] });
       await send('/api/wallet/verify', { challengeId: challenge.challengeId, signature });
       setMessage('Wallet verified.');
       router.refresh();

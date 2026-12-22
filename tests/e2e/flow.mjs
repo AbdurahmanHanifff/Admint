@@ -139,3 +139,30 @@ test('recovery, password change, admin claim and account closure', async () => {
   assert.equal((await act({ action: 'close' })).status, 200);
   assert.equal((await user('/api/auth/login', { email, password: 'a-brand-new-password' })).status, 401);
 });
+
+test('regressions: closure ends all sessions, takedown works, bad input is not a 500', async () => {
+  await db.query('DELETE FROM rate_limits');
+  const email = `reg-${run}@example.test`;
+  const phone = client();
+  const laptop = client();
+  await phone('/api/auth/signup', { email, password: 'correct-horse-battery', role: 'advertiser' });
+  await laptop('/api/auth/login', { email, password: 'correct-horse-battery' });
+  const queued = (await phone('/api/campaigns', draft)).body.id;
+  await phone('/api/campaigns/status', { id: queued, action: 'submit' });
+  assert.equal((await phone('/api/account', { action: 'close', current: 'correct-horse-battery' })).status, 200);
+  assert.equal((await laptop('/advertise')).status, 307, 'other device signed out');
+  assert.equal((await db.query('SELECT status FROM campaigns WHERE id=$1', [queued])).rows[0].status, 'rejected');
+  const closed = (await db.query("SELECT email FROM users WHERE closed_at IS NOT NULL ORDER BY closed_at DESC LIMIT 1")).rows[0].email;
+  assert.equal((await client()('/api/auth/login', { email: closed, password: 'anything-at-all' })).status, 401);
+  assert.equal((await client()('/api/auth/login', { email: 'a\u0000b@x.test', password: 'x' })).status, 400);
+
+  const live = (await advertiser('/api/campaigns', draft)).body.id;
+  await advertiser('/api/campaigns/status', { id: live, action: 'submit' });
+  await admin('/api/campaigns/status', { id: live, action: 'approve' });
+  assert.equal((await advertiser('/api/campaigns/status', { id: live, action: 'takedown', reason: 'x' })).status, 403);
+  assert.equal((await admin('/api/campaigns/status', { id: live, action: 'takedown' })).status, 400, 'reason required');
+  assert.equal((await admin('/api/campaigns/status', { id: live, action: 'takedown', reason: 'Misleading claim' })).status, 200);
+  assert.equal((await viewer('/api/views/start', { campaignId: live })).status, 409);
+  assert.ok((await advertiser('/advertise')).body.includes('Misleading claim'));
+  assert.equal((await advertiser('/api/campaigns/status', { id: live, action: 'revise' })).status, 200);
+});

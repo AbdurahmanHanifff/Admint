@@ -4,8 +4,9 @@ import { db } from '../../../../lib/db';
 
 export const POST = post(async (body, request) => {
   const email = text(body, 'email', 200, 3).toLowerCase();
-  await rateLimit(`recover:${email}`, 5, 3600);
   const ip = clientIp(request);
+  await rateLimit(`recover:${ip}:${email}`, 5, 3600);
+  await rateLimit(`recover-email:${email}`, 30, 3600);
   if (ip !== 'local') await rateLimit(`recover-ip:${ip}`, 20, 3600);
   const code = text(body, 'code', 40);
   const hash = await hashPassword(newPassword(body));

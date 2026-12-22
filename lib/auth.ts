@@ -1,5 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 import { db } from './db';
 
 export type Role = 'viewer' | 'advertiser' | 'admin';
@@ -18,12 +19,16 @@ export async function hashPassword(password: string) {
 
 export async function checkPassword(password: string, stored: string) {
   const [salt, hash] = stored.split(':');
-  return timingSafeEqual(await derive(password, Buffer.from(salt, 'hex')), Buffer.from(hash, 'hex'));
+  const expected = Buffer.from(hash ?? '', 'hex');
+  const actual = await derive(password, Buffer.from(salt, 'hex'));
+  return expected.length === actual.length && timingSafeEqual(actual, expected);
 }
 
 export async function startSession(userId: string) {
   const token = randomBytes(32).toString('base64url');
   await db().query('DELETE FROM sessions WHERE expires_at < now()');
+  await db().query("DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'");
+  await db().query("DELETE FROM wallet_challenges WHERE expires_at < now() - interval '1 day'");
   await db().query("INSERT INTO sessions VALUES ($1, $2, now() + make_interval(secs => $3))", [sha256(token), userId, MAX_AGE]);
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
@@ -41,15 +46,16 @@ export async function endSession() {
   jar.delete(COOKIE);
 }
 
-export async function currentUser(): Promise<User | null> {
+// Cached per request: the header and the page both ask.
+export const currentUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const result = await db().query<User>(
-    'SELECT u.id, u.email, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash=$1 AND s.expires_at > now()',
+    'SELECT u.id, u.email, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash=$1 AND s.expires_at > now() AND u.closed_at IS NULL',
     [sha256(token)],
   );
   return result.rows[0] ?? null;
-}
+});
 
 /** Shown once. Only its hash is stored. Replaces email-based password reset. */
 export async function issueRecoveryCode(userId: string) {

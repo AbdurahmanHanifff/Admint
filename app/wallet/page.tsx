@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import UnlinkWallet from '../../components/unlink-wallet';
 import WalletConnect from '../../components/wallet-connect';
 import { currentUser } from '../../lib/auth';
 import { db } from '../../lib/db';
@@ -15,7 +16,7 @@ export default async function Wallet() {
       <WalletConnect />
       <section className="panel">
         <h2>Verified wallets</h2>
-        {rows.length === 0 ? <p className="muted">None yet.</p> : <ul>{rows.map((w) => <li key={w.address}>{shortenAddress(w.address)}</li>)}</ul>}
+        {rows.length === 0 ? <p className="muted">None yet.</p> : <ul>{rows.map((w) => <li key={w.address}>{shortenAddress(w.address)} <UnlinkWallet address={w.address} /></li>)}</ul>}
         <p className="muted">Payouts are disabled. A verified wallet does not entitle you to any money or tokens.</p>
       </section>
     </>

@@ -38,9 +38,10 @@ export const POST = post(async (body) => {
         "UPDATE users SET email = 'closed-' || id || '@invalid', password_hash='00:00', recovery_hash=NULL, closed_at=now() WHERE id=$1",
         [user.id],
       );
+      await client.query('DELETE FROM sessions WHERE user_id=$1', [user.id]);
       await client.query('DELETE FROM wallets WHERE user_id=$1', [user.id]);
       await client.query('DELETE FROM wallet_challenges WHERE user_id=$1', [user.id]);
-      await client.query("UPDATE campaigns SET status='paused' WHERE owner_id=$1 AND status='approved'", [user.id]);
+      await client.query("UPDATE campaigns SET status='rejected', review_note='Account closed' WHERE owner_id=$1 AND status <> 'rejected'", [user.id]);
     });
     await endSession();
     return { closed: true };

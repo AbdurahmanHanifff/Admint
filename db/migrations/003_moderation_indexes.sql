@@ -1,0 +1,11 @@
+ALTER TABLE campaigns ADD COLUMN review_note text CHECK (length(review_note) <= 200);
+CREATE INDEX campaigns_owner_idx ON campaigns (owner_id);
+CREATE INDEX campaigns_status_idx ON campaigns (status, approved_at DESC);
+CREATE INDEX sessions_user_idx ON sessions (user_id);
+CREATE INDEX sessions_expiry_idx ON sessions (expires_at);
+CREATE INDEX ad_views_user_day_idx ON ad_views (user_id, view_day);
+CREATE INDEX ad_views_campaign_idx ON ad_views (campaign_id);
+CREATE INDEX point_ledger_user_idx ON point_ledger (user_id, created_at DESC);
+CREATE INDEX wallets_user_idx ON wallets (user_id);
+CREATE INDEX wallet_challenges_user_idx ON wallet_challenges (user_id);
+CREATE INDEX audit_events_actor_idx ON audit_events (actor_id);

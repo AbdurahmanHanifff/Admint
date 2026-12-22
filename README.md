@@ -4,7 +4,7 @@ AdMint is an advertiser-funded rewards marketplace built with Next.js, TypeScrip
 
 ## What works
 - Email and password accounts (viewer, advertiser, admin)
-- Advertisers draft, submit, pause and resume campaigns; admins approve or reject
+- Advertisers draft, submit, pause and resume campaigns; admins approve, reject with a reason, or take down live campaigns
 - Viewers read a sponsored message for a server-enforced minimum time and earn test points (once per campaign per day, 20 views a day)
 - Append-only point ledger and view limits that cannot be overspent
 - Wallet ownership verification by signed message (Ethereum, Polygon, Arbitrum One, Base; ordinary wallets only, not smart-contract wallets)

@@ -14,3 +14,4 @@ button.link{background:none;border:0;padding:0;text-decoration:underline;cursor:
 textarea:focus-visible,select:focus-visible{outline:3px solid #f0ad32;outline-offset:3px}
 @media(max-width:600px){.nav nav a:first-child{margin-left:0}}
 .code{font-family:monospace;font-size:1.3rem;overflow-wrap:anywhere;user-select:all}
+progress{width:100%;max-width:320px;accent-color:#146b4d;display:block}

@@ -33,6 +33,7 @@ export function post(handler: (body: Body, request: Request) => Promise<object>)
   return async (request: Request) => {
     try {
       checkOrigin(request);
+      if (Number(request.headers.get('content-length')) > 10_000) throw new ApiError(413, 'Request too large.');
       const text = await request.text();
       if (text.length > 10_000) throw new ApiError(413, 'Request too large.');
       let body: unknown;
@@ -60,6 +61,7 @@ export async function requireUser(...roles: Role[]): Promise<User> {
 
 export function text(body: Body, field: string, max: number, min = 1) {
   const value = typeof body[field] === 'string' ? (body[field] as string).trim() : '';
+  if (value.includes('\u0000')) throw new ApiError(400, `${field} contains an invalid character.`);
   if (value.length < min || value.length > max) throw new ApiError(400, `${field} must be ${min}-${max} characters.`);
   return value;
 }

@@ -6,14 +6,14 @@ import { db } from '../../lib/db';
 
 export const dynamic = 'force-dynamic';
 
-const NEXT: Record<string, string[]> = { draft: ['submit'], approved: ['pause'], paused: ['resume'] };
+const NEXT: Record<string, string[]> = { draft: ['submit'], approved: ['pause'], paused: ['resume'], rejected: ['revise'] };
 
 export default async function Advertise() {
   const user = await currentUser();
   if (!user) redirect('/login');
   if (user.role !== 'advertiser') return <section className="panel"><h1>Advertiser accounts only</h1><p>Sign in with an advertiser account to manage campaigns.</p></section>;
   const { rows } = await db().query(
-    'SELECT id, name, status, views_used, view_limit, reward_points FROM campaigns WHERE owner_id=$1 ORDER BY created_at DESC',
+    'SELECT id, name, message, status, review_note, views_used, view_limit, reward_points FROM campaigns WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100',
     [user.id],
   );
   return (
@@ -26,6 +26,9 @@ export default async function Advertise() {
           <article key={c.id} className="item">
             <b>{c.name}</b> <span className="pill">{c.status}</span>
             <p className="muted">{c.views_used} of {c.view_limit} views · {c.reward_points} points each</p>
+            <p className="ad">{c.message}</p>
+            {c.status === 'rejected' && c.review_note && <p className="error">Rejected: {c.review_note}</p>}
+            <progress value={c.views_used} max={c.view_limit} aria-label={`Views used for ${c.name}`} />
             <CampaignActions id={c.id} actions={NEXT[c.status] ?? []} />
           </article>
         ))}
