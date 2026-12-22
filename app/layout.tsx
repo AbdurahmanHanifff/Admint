@@ -14,7 +14,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body>
         <Nav />
         <main>{children}</main>
-        <footer className="footer">AdMint · Test mode · Points have no cash value</footer>
+        <footer className="footer">AdMint · Test mode · Points have no cash value · <a href="/privacy">Privacy</a></footer>
       </body>
     </html>
   );

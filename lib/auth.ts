@@ -50,3 +50,11 @@ export async function currentUser(): Promise<User | null> {
   );
   return result.rows[0] ?? null;
 }
+
+/** Shown once. Only its hash is stored. Replaces email-based password reset. */
+export async function issueRecoveryCode(userId: string) {
+  const code = randomBytes(15).toString('base64url');
+  await db().query('UPDATE users SET recovery_hash=$1 WHERE id=$2', [sha256(code), userId]);
+  return code;
+}
+export const hashCode = sha256;

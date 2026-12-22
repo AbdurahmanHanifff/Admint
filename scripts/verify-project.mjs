@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
-const required = ['app/page.tsx','app/layout.tsx','app/globals.css','app/advertise/page.tsx','app/admin/page.tsx','app/wallet/page.tsx','app/api/health/route.ts','components/wallet-connect.tsx','lib/wallet.ts','tests/project.test.mjs','db/migrations/001_init.sql','lib/auth.ts','tests/e2e/flow.mjs'];
+const required = ['app/page.tsx','app/layout.tsx','app/globals.css','app/advertise/page.tsx','app/admin/page.tsx','app/wallet/page.tsx','app/api/health/route.ts','components/wallet-connect.tsx','lib/wallet.ts','tests/project.test.mjs','db/migrations/001_init.sql','db/migrations/002_accounts.sql','lib/auth.ts','tests/e2e/flow.mjs'];
 const missing = required.filter(p => !existsSync(join(process.cwd(), p)));
 if (pkg.name !== 'admint-rewards-marketplace') throw new Error('Unexpected package name');
 if (!pkg.scripts?.build || !pkg.scripts?.test || !pkg.scripts?.typecheck) throw new Error('Required scripts missing');

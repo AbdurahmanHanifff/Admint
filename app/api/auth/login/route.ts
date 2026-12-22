@@ -1,10 +1,12 @@
-import { ApiError, post, rateLimit, text } from '../../../../lib/api';
+import { ApiError, clientIp, post, rateLimit, text } from '../../../../lib/api';
 import { checkPassword, hashPassword, startSession } from '../../../../lib/auth';
 import { db } from '../../../../lib/db';
 
 const dummy = hashPassword('timing-equaliser-password');
 
-export const POST = post(async (body) => {
+export const POST = post(async (body, request) => {
+  const ip = clientIp(request);
+  if (ip !== 'local') await rateLimit(`login-ip:${ip}`, 30, 900);
   const email = text(body, 'email', 200, 3).toLowerCase();
   await rateLimit(`login:${email}`, 10, 900);
   const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';

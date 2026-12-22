@@ -75,3 +75,14 @@ export function uuid(body: Body, field: string) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw new ApiError(400, `${field} is invalid.`);
   return value;
 }
+
+/** The client address, only where the host sets the header itself (so it cannot be spoofed). */
+export function clientIp(request: Request) {
+  return process.env.VERCEL ? (request.headers.get('x-vercel-forwarded-for') ?? 'unknown') : 'local';
+}
+
+export function newPassword(body: Body, field = 'password') {
+  const value = typeof body[field] === 'string' ? (body[field] as string) : '';
+  if (value.length < 10 || value.length > 200) throw new ApiError(400, 'Password must be 10-200 characters.');
+  return value;
+}

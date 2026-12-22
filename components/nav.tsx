@@ -11,7 +11,7 @@ export default async function Nav() {
         {user?.role === 'viewer' && <Link href="/earn">Earn</Link>}
         {user?.role === 'advertiser' && <Link href="/advertise">My campaigns</Link>}
         {user?.role === 'admin' && <Link href="/admin">Review queue</Link>}
-        {user ? <><Link href="/wallet">Wallet</Link><SignOut /></> : <Link href="/login">Sign in</Link>}
+        {user ? <><Link href="/wallet">Wallet</Link><Link href="/account">Account</Link><SignOut /></> : <Link href="/login">Sign in</Link>}
       </nav>
     </header>
   );

@@ -1,10 +1,13 @@
-import { ApiError, post, requireUser, uuid } from '../../../../lib/api';
+import { ApiError, clientIp, post, rateLimit, requireUser, uuid } from '../../../../lib/api';
 import { transaction } from '../../../../lib/db';
 import { DAILY_VIEW_CAP } from '../../../../lib/rules';
 
-export const POST = post(async (body) => {
+export const POST = post(async (body, request) => {
   const user = await requireUser('viewer');
   const viewId = uuid(body, 'viewId');
+  // Slows reward farming with many accounts from one address. Not full fraud protection.
+  const ip = clientIp(request);
+  if (ip !== 'local') await rateLimit(`earn-ip:${ip}`, 60, 86400);
   return transaction(async (client) => {
     // Lock the user so parallel completions cannot slip past the daily cap.
     await client.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [user.id]);

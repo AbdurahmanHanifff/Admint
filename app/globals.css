@@ -13,3 +13,4 @@ button.link{background:none;border:0;padding:0;text-decoration:underline;cursor:
 .item{border-top:1px solid #e0e7e2;padding:14px 0;overflow-wrap:anywhere}
 textarea:focus-visible,select:focus-visible{outline:3px solid #f0ad32;outline-offset:3px}
 @media(max-width:600px){.nav nav a:first-child{margin-left:0}}
+.code{font-family:monospace;font-size:1.3rem;overflow-wrap:anywhere;user-select:all}

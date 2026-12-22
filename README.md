@@ -30,8 +30,8 @@ npm run db:migrate && npm run test:e2e   # use a throwaway database
 
 ## Known limits
 - The timer proves time passed, not that a person paid attention. Anyone can create several accounts, so points must not gain value without real anti-fraud checks.
-- No email verification or password reset.
-- Signup rate limiting is global; add per-IP limits at your host.
+- No email verification. Password reset uses a one-time recovery code instead of email.
+- Per-IP limits apply on Vercel only.
 
 ## Before any real money
 An ad provider that explicitly permits crypto rewards, legal and compliance review, a payout provider, fraud controls, and an independent security review. See `SECURITY.md` and `docs/LAUNCH_CHECKLIST.md`. The SQL in `docs/database/` is an earlier design draft; the live schema is in `db/migrations/`.

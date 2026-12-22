@@ -6,18 +6,32 @@ export default function Login() {
   const [signup, setSignup] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [recovery, setRecovery] = useState<{ code: string; next: string } | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
     setBusy(true);
     try {
-      const { role } = await send<{ role: string }>(`/api/auth/${signup ? 'signup' : 'login'}`, Object.fromEntries(new FormData(event.currentTarget)));
-      window.location.assign(role === 'admin' ? '/admin' : role === 'advertiser' ? '/advertise' : '/earn');
+      const { role, recoveryCode } = await send<{ role: string; recoveryCode?: string }>(`/api/auth/${signup ? 'signup' : 'login'}`, Object.fromEntries(new FormData(event.currentTarget)));
+      const next = role === 'admin' ? '/admin' : role === 'advertiser' ? '/advertise' : '/earn';
+      if (recoveryCode) setRecovery({ code: recoveryCode, next });
+      else window.location.assign(next);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
     }
+  }
+
+  if (recovery) {
+    return (
+      <section className="panel narrow">
+        <h1>Save your recovery code</h1>
+        <p>This is the only way to reset a forgotten password. It is shown once.</p>
+        <p className="code">{recovery.code}</p>
+        <a className="button" href={recovery.next}>I saved it</a>
+      </section>
+    );
   }
 
   return (
@@ -33,6 +47,8 @@ export default function Login() {
       <button className="link" onClick={() => { setSignup(!signup); setError(''); }}>
         {signup ? 'I already have an account' : 'Create a new account'}
       </button>
+      {!signup && <p><a href="/recover">Forgot password?</a></p>}
+      {signup && <p className="muted">See what we store in the <a href="/privacy">privacy notice</a>.</p>}
     </section>
   );
 }

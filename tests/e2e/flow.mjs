@@ -8,6 +8,7 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 const PORT = 3123;
 const BASE = `http://localhost:${PORT}`;
 const run = Date.now();
+const SETUP = 'test-setup-code-0123456789';
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 let server;
 
@@ -15,7 +16,7 @@ before(async () => {
   await db.connect();
   await db.query('DELETE FROM rate_limits');
   server = spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], {
-    env: { ...process.env, APP_ORIGIN: BASE, INSECURE_COOKIES: '1' },
+    env: { ...process.env, ADMIN_SETUP_CODE: SETUP, APP_ORIGIN: BASE, INSECURE_COOKIES: '1' },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   for (let i = 0; i < 100; i++) {
@@ -119,4 +120,22 @@ test('login is rate limited and pages require sign-in', async () => {
   for (let i = 0; i < 11; i++) status = (await client()('/api/auth/login', { email: `x-${run}@example.test`, password: 'nope' })).status;
   assert.equal(status, 429);
   for (const path of ['/earn', '/advertise', '/admin', '/wallet']) assert.equal((await client()(path)).status, 307, path);
+});
+
+test('recovery, password change, admin claim and account closure', async () => {
+  const email = `rec-${run}@example.test`;
+  const user = client();
+  const { recoveryCode } = (await user('/api/auth/signup', { email, password: 'correct-horse-battery' })).body;
+  const reset = (code) => client()('/api/auth/recover', { email, code, password: 'a-brand-new-password' });
+  assert.equal((await reset('wrong-code')).status, 401);
+  assert.equal((await reset(recoveryCode)).status, 200);
+  assert.equal((await reset(recoveryCode)).status, 401, 'single use');
+  assert.equal((await user('/earn')).status, 307, 'old session ended');
+  assert.equal((await user('/api/auth/login', { email, password: 'a-brand-new-password' })).status, 200);
+  const act = (body) => user('/api/account', { current: 'a-brand-new-password', ...body });
+  assert.equal((await act({ action: 'admin', code: 'x'.repeat(30) })).status, 403);
+  assert.equal((await act({ action: 'admin', code: SETUP })).status, 409, 'an admin already exists');
+  assert.equal((await user('/api/account', { action: 'close', current: 'nope' })).status, 401);
+  assert.equal((await act({ action: 'close' })).status, 200);
+  assert.equal((await user('/api/auth/login', { email, password: 'a-brand-new-password' })).status, 401);
 });
