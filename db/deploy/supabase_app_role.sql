@@ -21,3 +21,6 @@ CREATE POLICY app_access ON wallets TO admint_app USING (true) WITH CHECK (true)
 GRANT SELECT, INSERT ON audit_events TO admint_app;
 CREATE POLICY app_access ON audit_events TO admint_app USING (true) WITH CHECK (true);
 REVOKE EXECUTE ON FUNCTION reject_mutation() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON campaign_reports FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON campaign_reports TO admint_app;
+CREATE POLICY app_access ON campaign_reports TO admint_app USING (true) WITH CHECK (true);

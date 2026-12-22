@@ -7,7 +7,7 @@ export default function Privacy() {
       <ul>
         <li>Your email, and a hash of your password and recovery code</li>
         <li>Campaigns you create, ads you view and test points</li>
-        <li>Wallet addresses you verify</li>
+        <li>Wallet addresses you verify, and reports you make about ads</li>
         <li>A sign-in cookie, and short-lived rate-limit counters that can include your IP address</li>
       </ul>
       <h2>What is not done</h2>

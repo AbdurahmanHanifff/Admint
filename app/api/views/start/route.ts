@@ -24,6 +24,7 @@ export const POST = post(async (body) => {
   if (!view.rowCount) throw new ApiError(409, 'You already earned from this campaign today.');
   return {
     viewId: view.rows[0].id as string,
+    campaignId,
     name: campaign.name as string,
     message: campaign.message as string,
     link: campaign.link as string | null,

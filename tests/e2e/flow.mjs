@@ -16,7 +16,7 @@ before(async () => {
   await db.connect();
   await db.query('DELETE FROM rate_limits');
   server = spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], {
-    env: { ...process.env, ADMIN_SETUP_CODE: SETUP, APP_ORIGIN: BASE, INSECURE_COOKIES: '1' },
+    env: { ...process.env, DATABASE_URL: process.env.APP_DATABASE_URL ?? process.env.DATABASE_URL, ADMIN_SETUP_CODE: SETUP, APP_ORIGIN: BASE, INSECURE_COOKIES: '1' },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   for (let i = 0; i < 100; i++) {
@@ -176,4 +176,23 @@ test('drafts can be edited by their owner only, and approved campaigns cannot', 
   assert.equal((await rival('/api/campaigns', { ...draft, id })).status, 409);
   await advertiser('/api/campaigns/status', { id, action: 'submit' });
   assert.equal((await advertiser('/api/campaigns', { ...draft, id, message: 'swapped after submit' })).status, 409);
+});
+
+test('reports need a real view; admin sees them; pages carry a script nonce', async () => {
+  await db.query('DELETE FROM rate_limits');
+  const id = (await advertiser('/api/campaigns', { ...draft, viewLimit: 5 })).body.id;
+  await advertiser('/api/campaigns/status', { id, action: 'submit' });
+  await admin('/api/campaigns/status', { id, action: 'approve' });
+  assert.equal((await viewer('/api/campaigns/report', { id, reason: 'Scam' })).status, 409, 'never opened');
+  await viewer('/api/views/start', { campaignId: id });
+  assert.equal((await viewer('/api/campaigns/report', { id, reason: 'Looks like a scam' })).status, 200);
+  assert.equal((await viewer('/api/campaigns/report', { id, reason: 'Still a scam' })).status, 200);
+  const page = await admin('/admin');
+  assert.ok(page.body.includes('Still a scam'));
+  assert.ok(page.body.includes('campaign.approve'), 'activity log');
+  const response = await fetch(`${BASE}/login`);
+  const nonce = response.headers.get('content-security-policy').match(/'nonce-([^']+)'/)[1];
+  assert.doesNotMatch(response.headers.get('content-security-policy'), /script-src[^;]*unsafe-inline/);
+  const scripts = (await response.text()).match(/<script[^>]*>/g);
+  assert.ok(scripts.length && scripts.every((s) => s.includes(`nonce="${nonce}"`)), 'every script has the nonce');
 });

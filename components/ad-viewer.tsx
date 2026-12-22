@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { send } from '../lib/client';
 
 type Offer = { id: string; name: string; reward_points: number; duration_seconds: number };
-type View = { viewId: string; name: string; message: string; link: string | null; durationSeconds: number };
+type View = { viewId: string; campaignId: string; name: string; message: string; link: string | null; durationSeconds: number };
 
 export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
   const router = useRouter();
@@ -33,6 +33,18 @@ export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
     setBusy(false);
   }
 
+  async function report() {
+    const reason = window.prompt('What is wrong with this ad?')?.trim();
+    if (!view || !reason) return;
+    try {
+      await send('/api/campaigns/report', { id: view.campaignId, reason });
+      setStatus('Thank you. An admin will review it.');
+      setView(null);
+    } catch (e) {
+      setStatus((e as Error).message);
+    }
+  }
+
   async function claim() {
     if (!view) return;
     setBusy(true);
@@ -56,6 +68,7 @@ export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
           {view.link && <p><a href={view.link} target="_blank" rel="noopener noreferrer sponsored">Visit sponsor</a></p>}
           <button className="button" disabled={busy || left > 0} onClick={claim}>{left > 0 ? `Claim in ${left}s` : 'Claim points'}</button>{' '}
           <button className="button secondary" onClick={() => setView(null)}>Close</button>
+          <p><button className="link" onClick={report}>Report this ad</button></p>
         </>
       ) : campaigns.length === 0 ? (
         <p className="muted">Nothing to watch right now. Check back later.</p>

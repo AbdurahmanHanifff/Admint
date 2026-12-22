@@ -20,7 +20,7 @@ test('draft hardening migration enforces wallet ownership and ledger integrity',
 });
 
 test('baseline response security headers include restrictive CSP directives', () => {
-  const config = source('next.config.ts');
+  const config = source('middleware.ts');
   for (const directive of ["default-src 'self'","object-src 'none'","frame-ancestors 'none'","base-uri 'self'","form-action 'self'"]) assert.ok(config.includes(directive),directive);
   assert.match(config,/Content-Security-Policy/);
 });

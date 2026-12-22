@@ -3,7 +3,11 @@ import type { ReactNode } from 'react';
 import Nav from '../components/nav';
 import './globals.css';
 
+// Rendered per request so every page's scripts carry that request's security nonce.
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
+  robots: { index: false, follow: false },
   title: 'AdMint — Sponsored rewards, test mode',
   description: 'Watch sponsored messages and collect non-redeemable test points. No real money or crypto payouts.',
 };
