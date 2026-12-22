@@ -166,3 +166,14 @@ test('regressions: closure ends all sessions, takedown works, bad input is not a
   assert.ok((await advertiser('/advertise')).body.includes('Misleading claim'));
   assert.equal((await advertiser('/api/campaigns/status', { id: live, action: 'revise' })).status, 200);
 });
+
+test('drafts can be edited by their owner only, and approved campaigns cannot', async () => {
+  const id = (await advertiser('/api/campaigns', draft)).body.id;
+  assert.equal((await advertiser('/api/campaigns', { ...draft, id, name: 'Edited' })).status, 200);
+  assert.equal((await db.query('SELECT name FROM campaigns WHERE id=$1', [id])).rows[0].name, 'Edited');
+  await db.query('DELETE FROM rate_limits');
+  const rival = await account('rival', 'advertiser');
+  assert.equal((await rival('/api/campaigns', { ...draft, id })).status, 409);
+  await advertiser('/api/campaigns/status', { id, action: 'submit' });
+  assert.equal((await advertiser('/api/campaigns', { ...draft, id, message: 'swapped after submit' })).status, 409);
+});

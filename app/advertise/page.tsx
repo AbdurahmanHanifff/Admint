@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import CampaignActions from '../../components/campaign-actions';
-import CampaignForm from '../../components/campaign-form';
+import CampaignForm, { type Draft } from '../../components/campaign-form';
 import { currentUser } from '../../lib/auth';
 import { db } from '../../lib/db';
 
@@ -13,7 +13,7 @@ export default async function Advertise() {
   if (!user) redirect('/login');
   if (user.role !== 'advertiser') return <section className="panel"><h1>Advertiser accounts only</h1><p>Sign in with an advertiser account to manage campaigns.</p></section>;
   const { rows } = await db().query(
-    'SELECT id, name, message, status, review_note, views_used, view_limit, reward_points FROM campaigns WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100',
+    'SELECT id, name, message, link, duration_seconds, status, review_note, views_used, view_limit, reward_points FROM campaigns WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100',
     [user.id],
   );
   return (
@@ -29,6 +29,7 @@ export default async function Advertise() {
             <p className="ad">{c.message}</p>
             {c.status === 'rejected' && c.review_note && <p className="error">Rejected: {c.review_note}</p>}
             <progress value={c.views_used} max={c.view_limit} aria-label={`Views used for ${c.name}`} />
+            {c.status === 'draft' && <details><summary>Edit</summary><CampaignForm draft={c as Draft} /></details>}
             <CampaignActions id={c.id} actions={NEXT[c.status] ?? []} />
           </article>
         ))}
