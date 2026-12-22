@@ -9,6 +9,9 @@ AdMint is an advertiser-funded rewards marketplace built with Next.js, TypeScrip
 - Append-only point ledger and view limits that cannot be overspent
 - Wallet ownership verification by signed message (Ethereum, Polygon, Arbitrum One, Base; ordinary wallets only, not smart-contract wallets)
 
+## Test instance
+https://admint-test.vercel.app (test mode, points have no value)
+
 ## Run locally
 Needs Node.js 20.9+ (22 recommended) and PostgreSQL 14+.
 ```bash

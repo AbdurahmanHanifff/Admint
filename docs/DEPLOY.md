@@ -6,6 +6,8 @@
 - `APP_ORIGIN`: the public https address
 - `ADMIN_SETUP_CODE`: 20+ random characters, used once on the Account page to create the first admin
 
+Copy the pooler host exactly from the Supabase dashboard (Connect button). The `aws-N` prefix differs between projects, and a wrong one fails with `tenant/user not found`.
+
 ## Vercel without the GitHub integration
 Deploy one `package.json` (listing `next`, `react`, `react-dom`) with this install command, pinning a commit:
 
