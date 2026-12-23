@@ -249,3 +249,8 @@ test('malformed stored password hashes fail closed instead of causing a server e
   const response = await client()('/api/auth/login', { email: malformed.email, password: 'correct-horse-battery' });
   assert.equal(response.status, 401);
 });
+
+test('API rejects request bodies above the 10 KB limit', async () => {
+  const response = await viewer('/api/auth/logout', { payload: 'x'.repeat(11_000) });
+  assert.equal(response.status, 413);
+});
