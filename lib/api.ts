@@ -121,7 +121,7 @@ export async function requireUser(...roles: Role[]): Promise<User> {
 
 export function text(body: Body, field: string, max: number, min = 1) {
   const value = typeof body[field] === 'string' ? (body[field] as string).trim() : '';
-  if (value.includes('\\u0000')) throw new ApiError(400, `${field} contains an invalid character.`);
+  if (value.includes('\u0000')) throw new ApiError(400, `${field} contains an invalid character.`);
   if (value.length < min || value.length > max) throw new ApiError(400, `${field} must be ${min}-${max} characters.`);
   return value;
 }
