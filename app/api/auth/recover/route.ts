@@ -20,6 +20,6 @@ export const POST = post(async (body, request) => {
     await client.query('DELETE FROM sessions WHERE user_id=$1', [user.id]);
     return { userId: user.id as string, recoveryCode: await issueRecoveryCode(user.id, client) };
   });
-  await startSession(userId, hash);
+  if (!(await startSession(userId, hash))) throw new ApiError(401, 'Recovery was superseded. Use the latest recovery code.');
   return { recoveryCode };
 });
