@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { send } from '../lib/client';
 
-export default function AccountForms({ canClaimAdmin }: { canClaimAdmin: boolean }) {
+export default function AccountForms({ canClaimAdmin, canCloseAccount }: { canClaimAdmin: boolean; canCloseAccount: boolean }) {
   const [status, setStatus] = useState({ action: '', text: '' });
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>, action: string) {
@@ -53,9 +53,13 @@ export default function AccountForms({ canClaimAdmin }: { canClaimAdmin: boolean
       )}
       <section className="panel">
         <h2>Close account</h2>
-        <p className="muted">Removes your email and wallets. Point and audit records are kept without them.</p>
-        <form method="post" onSubmit={(e) => submit(e, 'close')}>{current}<button className="button secondary" disabled={busy}>Close account</button></form>
-        {note('close')}
+        {canCloseAccount ? (
+          <>
+            <p className="muted">Closes sign-in, replaces your email with an invalid placeholder and removes wallets. Campaign, view, report, point and audit history remains linked to a pseudonymous closed-account ID.</p>
+            <form method="post" onSubmit={(e) => submit(e, 'close')}>{current}<button className="button secondary" disabled={busy}>Close account</button></form>
+            {note('close')}
+          </>
+        ) : <p className="muted">The last active administrator cannot close this account. Transfer moderation access before closing it.</p>}
       </section>
     </>
   );
