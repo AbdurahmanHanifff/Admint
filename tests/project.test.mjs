@@ -39,3 +39,13 @@ test('global CSS side-effect imports have an ambient module declaration', () => 
   const cssTypes = source('types/assets.d.ts');
   assert.ok(cssTypes.includes("declare module '*.css' {}"));
 });
+
+
+test('hosted install prepares the ignored Supabase TLS certificate', () => {
+  const script = source('scripts/hosted-install.sh');
+  assert.match(script,/npm ci/);
+  assert.match(script,/mkdir -p certs/);
+  assert.match(script,/certs\/db-ca\.crt/);
+  assert.match(script,/BEGIN CERTIFICATE/);
+  assert.match(source('.gitignore'),/^certs\//m);
+});
