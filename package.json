@@ -28,7 +28,7 @@
     "@types/pg": "8.23.1"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": "22.x"
   },
   "overrides": {
     "postcss": "8.5.35"
