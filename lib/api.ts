@@ -121,24 +121,27 @@ export async function requireUser(...roles: Role[]): Promise<User> {
 
 export function text(body: Body, field: string, max: number, min = 1) {
   const value = typeof body[field] === 'string' ? (body[field] as string).trim() : '';
-  if (value.includes('\u0000')) throw new ApiError(400, `${field} contains an invalid character.`);
+  if (value.includes('\\u0000')) throw new ApiError(400, `${field} contains an invalid character.`);
   if (value.length < min || value.length > max) throw new ApiError(400, `${field} must be ${min}-${max} characters.`);
   return value;
 }
 
 export function integer(body: Body, field: string, min: number, max: number) {
-  const value = Number(body[field]);
-  if (!Number.isInteger(value) || value < min || value > max) throw new ApiError(400, `${field} must be a whole number from ${min} to ${max}.`);
+  const value = body[field];
+  // JSON API integers must be actual safe JSON numbers, not booleans, nulls, arrays or numeric strings.
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) {
+    throw new ApiError(400, `${field} must be a whole number from ${min} to ${max}.`);
+  }
   return value;
 }
 
+/** The client address, only where the host sets the header itself (so it cannot be spoofed). */
 export function uuid(body: Body, field: string) {
   const value = text(body, field, 36, 36);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw new ApiError(400, `${field} is invalid.`);
   return value;
 }
 
-/** The client address, only where the host sets the header itself (so it cannot be spoofed). */
 export function clientIp(request: Request) {
   const header = process.env.VERCEL ? 'x-vercel-forwarded-for' : process.env.CLIENT_IP_HEADER;
   return header ? (request.headers.get(header) ?? 'unknown') : 'local';
