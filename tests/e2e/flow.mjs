@@ -296,3 +296,18 @@ test('wallet challenge creation is capped across accounts on one trusted network
     'a fourth account cannot bypass the shared-network challenge cap',
   );
 });
+
+
+test('account verification rejects overlong current passwords rather than truncating them', async () => {
+  const call = client();
+  const email = `long-password-${run}@example.test`;
+  const password = 'p'.repeat(200);
+  const signup = await call('/api/auth/signup', { email, password, role: 'viewer' });
+  assert.equal(signup.status, 200, JSON.stringify(signup.body));
+  assert.equal(
+    (await call('/api/account', { action: 'recovery', current: password + 'x' })).status,
+    401,
+    'a valid 200-character prefix with appended characters must not be accepted',
+  );
+  assert.equal((await call('/api/account', { action: 'recovery', current: password })).status, 200);
+});
