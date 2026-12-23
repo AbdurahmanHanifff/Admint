@@ -72,10 +72,13 @@ test('accounts: admin cannot be self-assigned, cross-origin writes are refused',
 test('campaign review: only an admin approves', async () => {
   assert.equal((await viewer('/api/campaigns', draft)).status, 403);
   assert.equal((await advertiser('/api/campaigns', { ...draft, link: 'javascript:alert(1)' })).status, 400);
+  assert.equal((await advertiser('/api/campaigns', { ...draft, durationSeconds: '5' })).status, 400, 'numeric strings are not accepted as JSON integers');
+  assert.equal((await advertiser('/api/campaigns', { ...draft, rewardPoints: true })).status, 400, 'boolean coercion is refused');
   campaignId = (await advertiser('/api/campaigns', draft)).body.id;
   assert.equal((await viewer('/api/views/start', { campaignId })).status, 409);
   assert.equal((await advertiser('/api/campaigns/status', { id: campaignId, action: 'submit' })).status, 200);
   assert.equal((await advertiser('/api/campaigns/status', { id: campaignId, action: 'approve', revision: 1 })).status, 403);
+  assert.equal((await admin('/api/campaigns/status', { id: campaignId, action: 'approve', revision: '1' })).status, 400, 'review revision must be a JSON integer');
   assert.equal((await viewer('/admin')).status, 404);
   const queue = await admin('/admin');
   assert.ok(queue.body.includes('Launch'));
@@ -264,4 +267,30 @@ test('network reward cap blocks new views before a viewer wastes time', async ()
   const key = createHmac('sha256', secret).update('earn-ip:203.0.113.88').digest('hex');
   await db.query('INSERT INTO rate_limits (key, hits, window_start) VALUES ($1, 200, now())', [key]);
   assert.equal((await viewer('/api/views/start', { campaignId: id }, BASE, '203.0.113.88')).status, 429);
+});
+
+
+test('wallet challenge creation is capped across accounts on one trusted network', async () => {
+  const signupIp = '203.0.113.88';
+  const sharedWalletIp = '203.0.113.89';
+  const wallet = privateKeyToAccount(generatePrivateKey());
+  const users = [];
+  for (let i = 0; i < 4; i++) {
+    const call = client();
+    const email = `wallet-flood-${i}-${run}@example.test`;
+    const result = await call('/api/auth/signup', { email, password: 'correct-horse-battery', role: 'viewer' }, BASE, signupIp);
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+    users.push(call);
+  }
+  for (const user of users.slice(0, 3)) {
+    for (let i = 0; i < 20; i++) {
+      const result = await user('/api/wallet/challenge', { address: wallet.address, chainId: '0x1' }, BASE, sharedWalletIp);
+      assert.equal(result.status, 200, `challenge ${i + 1} should pass before the network cap`);
+    }
+  }
+  assert.equal(
+    (await users[3]('/api/wallet/challenge', { address: wallet.address, chainId: '0x1' }, BASE, sharedWalletIp)).status,
+    429,
+    'a fourth account cannot bypass the shared-network challenge cap',
+  );
 });
