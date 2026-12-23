@@ -53,7 +53,7 @@ test('hosted install prepares the ignored Supabase TLS certificate', () => {
 
 test('Next.js 16 request proxy uses the current proxy convention', () => {
   const proxy = source('proxy.ts');
-  assert.match(proxy,/export function proxy\\(/);
+  assert.ok(proxy.includes('export function proxy('));
   assert.match(proxy,/content-security-policy/);
   assert.match(proxy,/nonce-/);
   assert.ok(!existsSync('middleware.ts'), 'deprecated middleware convention is removed');
