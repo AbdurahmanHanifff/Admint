@@ -122,7 +122,6 @@ GRANT EXECUTE ON FUNCTION public.set_user_recovery_hash(uuid, text) TO admint_ap
 GRANT EXECUTE ON FUNCTION public.set_user_password_if_current(uuid, text, text) TO admint_app;
 GRANT EXECUTE ON FUNCTION public.consume_user_recovery_code(text, text, text) TO admint_app;
 GRANT EXECUTE ON FUNCTION public.close_user_account(uuid) TO admint_app;
-GRANT EXECUTE ON FUNCTION public.claim_first_admin(uuid) TO admint_app;
 REVOKE ALL ON campaign_reports FROM anon, authenticated;
 GRANT SELECT ON campaign_reports TO admint_app;
 GRANT INSERT (campaign_id, user_id, reason) ON campaign_reports TO admint_app;
