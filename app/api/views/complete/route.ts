@@ -1,9 +1,10 @@
-import { ApiError, clientIp, post, rateLimit, requireUser, uuid } from '../../../../lib/api';
+import { ApiError, clientIp, post, rateLimit, requireUser, requireVerified, uuid } from '../../../../lib/api';
 import { lockUser, transaction } from '../../../../lib/db';
 import { DAILY_VIEW_CAP, EARN_PER_ADDRESS } from '../../../../lib/rules';
 
 export const POST = post(async (body, request) => {
   const user = await requireUser('viewer');
+  requireVerified(user);
   const viewId = uuid(body, 'viewId');
   const ip = clientIp(request);
   return transaction(async (client) => {

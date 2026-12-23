@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { NextResponse } from 'next/server';
 import { currentUser, type Role, type User } from './auth';
 import { db } from './db';
+import { mailEnabled } from './mail';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -122,6 +123,11 @@ export async function requireUser(...roles: Role[]): Promise<User> {
   if (!user) throw new ApiError(401, 'Please sign in.');
   if (!roles.includes(user.role)) throw new ApiError(403, 'Your account cannot do that.');
   return user;
+}
+
+/** Once email is switched on, earning and submitting need a confirmed address. */
+export function requireVerified(user: User) {
+  if (mailEnabled() && !user.verified) throw new ApiError(403, 'Confirm your email first. You can resend the link from your Account page.');
 }
 
 export function text(body: Body, field: string, max: number, min = 1) {

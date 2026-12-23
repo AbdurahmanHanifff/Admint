@@ -1,4 +1,4 @@
-import { ApiError, integer, post, rateLimit, requireUser, text, uuid } from '../../../../lib/api';
+import { ApiError, integer, post, rateLimit, requireUser, requireVerified, text, uuid } from '../../../../lib/api';
 import { lockUser, transaction } from '../../../../lib/db';
 import { PENDING_REVIEW_CAP } from '../../../../lib/rules';
 
@@ -18,6 +18,7 @@ export const POST = post(async (body) => {
   if (!Object.hasOwn(ACTIONS, action)) throw new ApiError(400, 'Unknown action.');
   const [role, from, to] = ACTIONS[action];
   const user = await requireUser(role);
+  if (action === 'submit') requireVerified(user);
   // Bound both advertiser status churn and privileged moderation/audit volume.
   if (role === 'advertiser') await rateLimit(`status:${user.id}`, 60, 3600);
   else await rateLimit(`admin-status:${user.id}`, 120, 3600);

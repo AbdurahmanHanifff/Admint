@@ -9,6 +9,9 @@ Copy the pooler host exactly from the Supabase dashboard (Connect button). The `
 
 Remote databases use verified TLS unless the URL sets `sslmode`. For a private network without TLS, add `?sslmode=disable`.
 
+## Email links (optional)
+Create a Resend account, verify a sending domain, then set `RESEND_API_KEY` and `MAIL_FROM` (and `APP_ORIGIN`). Once set, earning points and submitting campaigns need a confirmed email, including for existing accounts, and password reset by email appears on the reset page. Run migration `014_email_links.sql` and re-run the role script before deploying this code, whether or not email is switched on.
+
 ## Vercel without the GitHub integration
 Deploy one `package.json` (listing `next`, `react`, `react-dom`) with this install command, pinning a commit:
 

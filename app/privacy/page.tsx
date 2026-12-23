@@ -7,7 +7,7 @@ export default function Privacy() {
       <p>This is a test service. Do not enter information you would not want stored.</p>
       <h2>What is stored</h2>
       <ul>
-        <li>Your email, and a hash of your password and recovery code</li>
+        <li>Your email, and a hash of your password and recovery code. If email links are switched on, your address is sent to our email provider (Resend) to deliver them.</li>
         <li>Campaigns you create, ads you view and test points</li>
         <li>Wallet addresses you verify, and reports you make about ads</li>
         <li>A sign-in cookie, and short-lived rate-limit counters keyed by HMAC-protected account, email, and IP identifiers. Raw email and IP values are not stored as rate-limit keys.</li>

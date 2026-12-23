@@ -1,9 +1,10 @@
-import { ApiError, clientIp, post, rateLimit, rateLimitKey, requireUser, uuid } from '../../../../lib/api';
+import { ApiError, clientIp, post, rateLimit, rateLimitKey, requireUser, requireVerified, uuid } from '../../../../lib/api';
 import { db } from '../../../../lib/db';
 import { DAILY_VIEW_CAP, EARN_PER_ADDRESS } from '../../../../lib/rules';
 
 export const POST = post(async (body, request) => {
   const user = await requireUser('viewer');
+  requireVerified(user);
   await rateLimit(`view:${user.id}`, 120, 3600);
   const campaignId = uuid(body, 'campaignId');
   const campaign = (await db().query(

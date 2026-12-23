@@ -6,7 +6,7 @@ import type { PoolClient } from 'pg';
 import { db } from './db';
 
 export type Role = 'viewer' | 'advertiser' | 'admin';
-export type User = { id: string; email: string; role: Role };
+export type User = { id: string; email: string; role: Role; verified: boolean };
 
 const COOKIE = process.env.NODE_ENV === 'production' ? '__Host-admint_session' : 'admint_session';
 const MAX_AGE = 60 * 60 * 24 * 7;
@@ -32,6 +32,7 @@ async function removeExpired() {
   try {
     await db().query('DELETE FROM sessions WHERE expires_at < now()');
     await db().query("DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'");
+    await db().query('DELETE FROM email_tokens WHERE expires_at < now()');
     await db().query("DELETE FROM wallet_challenges WHERE expires_at < now() - interval '1 day'");
   } catch (error) {
     const detail = error as Error & { code?: string };
@@ -94,7 +95,7 @@ export const currentUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const result = await db().query<User>(
-    'SELECT u.id, u.email, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash=$1 AND s.expires_at > now() AND u.closed_at IS NULL',
+    'SELECT u.id, u.email, u.role, u.email_verified_at IS NOT NULL AS verified FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash=$1 AND s.expires_at > now() AND u.closed_at IS NULL',
     [sha256(token)],
   );
   return result.rows[0] ?? null;

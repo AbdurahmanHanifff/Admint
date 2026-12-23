@@ -1,6 +1,9 @@
+import { after } from 'next/server';
 import { ApiError, clientIp, newPassword, post, rateLimit, text } from '../../../../lib/api';
 import { createSessionToken, hashPassword, issueRecoveryCode, setSessionCookie } from '../../../../lib/auth';
 import { transaction } from '../../../../lib/db';
+import { sendLink } from '../../../../lib/email-links';
+import { mailEnabled } from '../../../../lib/mail';
 
 export const POST = post(async (body, request) => {
   const email = text(body, 'email', 200, 3).toLowerCase();
@@ -24,8 +27,9 @@ export const POST = post(async (body, request) => {
     const recoveryCode = await issueRecoveryCode(userId, client);
     const sessionToken = await createSessionToken(userId, passwordHash, client);
     if (!sessionToken) throw new ApiError(500, 'Account setup could not be completed.');
-    return { recoveryCode, sessionToken };
+    return { userId, recoveryCode, sessionToken };
   });
   await setSessionCookie(created.sessionToken);
+  if (mailEnabled()) after(() => sendLink(created.userId, email, 'verify'));
   return { role, recoveryCode: created.recoveryCode };
 });

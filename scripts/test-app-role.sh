@@ -151,6 +151,11 @@ BEGIN
      OR NOT has_function_privilege('admint_app', 'public.close_user_account(uuid)', 'EXECUTE')
      OR NOT has_function_privilege('admint_app', 'public.lock_active_user(uuid,text)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.lock_active_user(uuid,text)', 'EXECUTE')
+     OR NOT has_function_privilege('admint_app', 'public.confirm_email(text)', 'EXECUTE')
+     OR NOT has_function_privilege('admint_app', 'public.reset_password_with_token(text,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.reset_password_with_token(text,text)', 'EXECUTE')
+     OR has_column_privilege('admint_app', 'users', 'email_verified_at', 'UPDATE')
+     OR has_table_privilege('anon', 'email_tokens', 'SELECT')
      OR to_regprocedure('public.claim_first_admin(uuid)') IS NOT NULL THEN
     RAISE EXCEPTION 'app role is missing scoped credential/function privileges, or the removed admin function is back';
   END IF;

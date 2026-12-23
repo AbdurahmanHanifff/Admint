@@ -35,7 +35,7 @@ npm run db:migrate && CLIENT_IP_HEADER=x-test-client-ip npm run test:e2e
 
 ## Known limits
 - The timer proves time passed, not that a person paid attention. Anyone can create several accounts, so points must not gain value without real anti-fraud checks.
-- No email verification. Password reset uses a one-time recovery code instead of email.
+- Email verification and reset links are off until `RESEND_API_KEY` and `MAIL_FROM` are set. Without them, password reset uses a one-time recovery code.
 - Per-IP limits apply on Vercel, or behind a proxy you trust that sets `CLIENT_IP_HEADER`.
 
 ## Before any real money

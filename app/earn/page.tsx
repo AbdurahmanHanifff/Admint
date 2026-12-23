@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
 import AdViewer from '../../components/ad-viewer';
+import ConfirmBanner from '../../components/confirm-banner';
 import { currentUser } from '../../lib/auth';
 import { db } from '../../lib/db';
+import { mailEnabled } from '../../lib/mail';
 import { DAILY_VIEW_CAP } from '../../lib/rules';
 
 export const dynamic = 'force-dynamic';
@@ -29,6 +31,7 @@ export default async function Earn() {
   ]);
   return (
     <>
+      {mailEnabled() && !user.verified && <ConfirmBanner />}
       <section className="panel">
         <span className="pill">Not money · Not redeemable</span>
         <h1 className="stat">{balance.rows[0].total} test points</h1>

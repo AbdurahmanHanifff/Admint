@@ -45,7 +45,7 @@ BEGIN
     JOIN pg_namespace n ON n.oid = c.relnamespace
     JOIN pg_attribute a ON a.attrelid = c.oid
     WHERE n.nspname = 'public'
-      AND c.relname = ANY (ARRAY['users','sessions','rate_limits','campaigns','ad_views','point_ledger','wallet_challenges','wallets','audit_events','campaign_reports'])
+      AND c.relname = ANY (ARRAY['users','sessions','rate_limits','campaigns','ad_views','point_ledger','wallet_challenges','wallets','audit_events','campaign_reports','email_tokens'])
       AND a.attnum > 0
       AND NOT a.attisdropped
   LOOP
@@ -129,3 +129,12 @@ GRANT INSERT (campaign_id, user_id, reason) ON campaign_reports TO admint_app;
 GRANT UPDATE (reason) ON campaign_reports TO admint_app;
 DROP POLICY IF EXISTS app_access ON campaign_reports;
 CREATE POLICY app_access ON campaign_reports TO admint_app USING (true) WITH CHECK (true);
+
+GRANT SELECT (email_verified_at) ON users TO admint_app;
+GRANT SELECT, DELETE ON email_tokens TO admint_app;
+GRANT INSERT (token_hash, user_id, purpose, expires_at) ON email_tokens TO admint_app;
+DROP POLICY IF EXISTS app_access ON email_tokens;
+CREATE POLICY app_access ON email_tokens TO admint_app USING (true) WITH CHECK (true);
+REVOKE ALL ON email_tokens FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.confirm_email(text) TO admint_app;
+GRANT EXECUTE ON FUNCTION public.reset_password_with_token(text, text) TO admint_app;

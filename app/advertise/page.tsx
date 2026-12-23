@@ -1,8 +1,10 @@
 import { redirect } from 'next/navigation';
 import CampaignActions from '../../components/campaign-actions';
 import CampaignForm, { type Draft } from '../../components/campaign-form';
+import ConfirmBanner from '../../components/confirm-banner';
 import { currentUser } from '../../lib/auth';
 import { db } from '../../lib/db';
+import { mailEnabled } from '../../lib/mail';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +22,7 @@ export default async function Advertise() {
   );
   return (
     <>
+      {mailEnabled() && !user.verified && <ConfirmBanner />}
       <section className="panel narrow"><h1>New campaign</h1><p className="muted">Test mode: nothing is billed.</p><CampaignForm /></section>
       <section className="panel">
         <h2>My campaigns</h2>
