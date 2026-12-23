@@ -326,8 +326,9 @@ test('hosted database role updates are limited to required columns', () => {
 
 test('privacy notice accurately describes pseudonymized records retained after account closure', () => {
   const privacy = source('app/privacy/page.tsx');
-  assert.match(privacy,/Pseudonymized point and audit records remain linked to the closed-account UUID/);
-  assert.match(privacy,/this is not full erasure of historical records/);
+  assert.match(privacy,/Campaign submissions and their moderation history, ad-view records, campaign reports, test-point ledger entries and audit events are retained/);
+  assert.match(privacy,/pseudonymized, not anonymous/);
+  assert.match(privacy,/does not currently perform full erasure or have an automated deletion schedule for historical records/);
   assert.match(source('app/api/account/route.ts'),/closed-\' \|\| id \|\| \'@invalid/);
 });
 
@@ -363,6 +364,8 @@ test('public schema migration protects existing objects, default ACLs and runtim
   assert.match(grants, /REVOKE CREATE ON SCHEMA public FROM PUBLIC, anon, authenticated, admint_app/);
   assert.match(roleTest, /has_schema_privilege\('admint_app', 'public', 'CREATE'\)/);
   assert.match(roleTest, /pg_auth_members/);
+  assert.match(roleTest, /admint_default_acl_test/);
+  assert.match(roleTest, /has_function_privilege\('authenticated', 'public\.admint_default_acl_function\(\)', 'EXECUTE'\)/);
   assert.match(roleTest, /rolinherit/);
   assert.match(source('scripts/verify-project.mjs'), /db\/migrations\/008_harden_public_schema\.sql/);
 });
