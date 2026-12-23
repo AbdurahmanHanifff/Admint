@@ -455,3 +455,19 @@ test('runtime user reads are column-scoped and exclude recovery hashes', () => {
   assert.match(health, /SELECT id FROM users LIMIT 1/);
   assert.match(source('scripts/verify-project.mjs'), /db\/migrations\/009_column_level_user_select\.sql/);
 });
+
+test('runtime INSERT permissions are column-scoped and admin signup is blocked in PostgreSQL', () => {
+  const migration = source('db/migrations/010_column_level_insert_and_admin_guard.sql');
+  const grants = source('db/deploy/supabase_app_role.sql');
+  const checks = source('scripts/test-app-role.sh');
+  assert.match(migration, /REVOKE INSERT ON public\.users, public\.sessions/);
+  assert.match(migration, /REVOKE INSERT \(%I\) ON public\.%I FROM admint_app/);
+  assert.match(migration, /GRANT INSERT \(email, password_hash, role\) ON public\.users TO admint_app/);
+  assert.match(migration, /reject_admin_account_insert/);
+  assert.match(migration, /Administrator accounts must be provisioned through the first-admin setup flow/);
+  assert.match(grants, /GRANT INSERT \(token_hash, user_id, expires_at\) ON sessions TO admint_app/);
+  assert.match(grants, /GRANT INSERT \(campaign_id, user_id, reason\) ON campaign_reports TO admint_app/);
+  assert.match(checks, /has_table_privilege\('admint_app', 'users', 'INSERT'\)/);
+  assert.match(checks, /admin-insert-guard@example\.test/);
+  assert.match(source('scripts/verify-project.mjs'), /db\/migrations\/010_column_level_insert_and_admin_guard\.sql/);
+});
