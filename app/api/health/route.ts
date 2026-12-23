@@ -15,7 +15,7 @@ export async function GET() {
   }
   return NextResponse.json(
     {
-      status: 'prototype',
+      status: database ? 'prototype' : 'unavailable',
       app: 'AdMint',
       mode: 'test',
       database,
