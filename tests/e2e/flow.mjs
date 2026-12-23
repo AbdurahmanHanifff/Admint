@@ -126,6 +126,8 @@ test('login is rate limited and pages require sign-in', async () => {
   let status;
   for (let i = 0; i < 11; i++) status = (await client()('/api/auth/login', { email: `x-${run}@example.test`, password: 'nope' })).status;
   assert.equal(status, 429);
+  const storedRateLimitKeys = await db.query('SELECT key FROM rate_limits');
+  assert.ok(storedRateLimitKeys.rows.every((row) => /^[0-9a-f]{64}$/.test(row.key)), 'rate-limit keys are HMAC digests, not raw email/IP values');
   for (const path of ['/earn', '/advertise', '/admin', '/wallet']) assert.equal((await client()(path)).status, 307, path);
 });
 
@@ -144,6 +146,7 @@ test('recovery, password change, admin claim and account closure', async () => {
   assert.equal((await act({ action: 'admin', code: SETUP })).status, 409, 'an admin already exists');
   assert.equal((await user('/api/account', { action: 'close', current: 'nope' })).status, 401);
   assert.equal((await act({ action: 'close' })).status, 200);
+  assert.equal((await db.query("SELECT 1 FROM audit_events WHERE actor_id=(SELECT id FROM users WHERE email LIKE 'closed-%@invalid' ORDER BY closed_at DESC LIMIT 1) AND action='account.close'")).rowCount, 1);
   assert.equal((await user('/api/auth/login', { email, password: 'a-brand-new-password' })).status, 401);
 });
 
