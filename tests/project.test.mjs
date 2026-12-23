@@ -357,7 +357,7 @@ test('public schema migration protects existing objects, default ACLs and runtim
   const roleTest = source('scripts/test-app-role.sh');
   assert.match(migration, /REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC/);
-  assert.match(migration, /ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC/);
+  assert.match(migration, /ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC/);
   assert.match(migration, /NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT/);
   assert.match(migration, /Preserve its required table grants/);
   assert.match(grants, /REVOKE CREATE ON SCHEMA public FROM PUBLIC, anon, authenticated, admint_app/);
