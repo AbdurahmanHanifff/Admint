@@ -86,6 +86,7 @@ test('production sessions use a Secure host-only cookie with no insecure overrid
   assert.match(auth, /__Host-admint_session/);
   assert.match(auth, /secure:\s*process\.env\.NODE_ENV\s*===\s*'production'/);
   assert.doesNotMatch(auth, /INSECURE_COOKIES/);
+  assert.doesNotMatch(source('tests/e2e/flow.mjs'), /INSECURE_COOKIES/);
   assert.match(auth, /maxAge:\s*0/);
 });
 
