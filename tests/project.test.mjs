@@ -265,6 +265,7 @@ test('network reward cap is prechecked before viewing and atomically enforced at
   const complete = source('app/api/views/complete/route.ts');
   const rules = source('lib/rules.ts');
   assert.ok(start.includes('earn-ip:'));
+  assert.ok(start.includes('rateLimitKey(`earn-ip:${ip}`)'));
   assert.ok(start.includes('EARN_PER_ADDRESS'));
   assert.ok(complete.includes('EARN_PER_ADDRESS, 86400, client'));
   assert.ok(rules.includes('EARN_PER_ADDRESS = 200'));
