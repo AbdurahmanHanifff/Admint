@@ -209,11 +209,13 @@ test('account closure writes an immutable audit event', () => {
 
 test('migration runner supports a separate owner connection and always releases its lock', () => {
   const migrate = source('scripts/migrate.mjs');
-  assert.match(migrate, /MIGRATION_DATABASE_URL \?\? process\.env\.DATABASE_URL/);
+  assert.match(migrate, /const connectionString = process\.env\.MIGRATION_DATABASE_URL/);
+  assert.doesNotMatch(migrate, /MIGRATION_DATABASE_URL \?\? process\.env\.DATABASE_URL/);
   assert.match(migrate, /SELECT pg_advisory_unlock\(727001\)/);
   assert.match(migrate, /await db\.end\(\)\.catch/);
   assert.match(migrate, /ROLLBACK/);
   assert.match(source('docs/DEPLOY.md'), /Do not configure this owner URL in the Vercel runtime/);
+  assert.match(source('.github/workflows/ci.yml'), /MIGRATION_DATABASE_URL: postgres:\/\/postgres:ci-only/);
 });
 
 test('sign out always navigates after the server clears the cookie', () => {
