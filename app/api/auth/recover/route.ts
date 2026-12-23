@@ -12,13 +12,14 @@ export const POST = post(async (body, request) => {
   const hash = await hashPassword(newPassword(body));
   // One transaction: the reset, the sign-outs and the new code all happen, or none do.
   const { userId, recoveryCode } = await transaction(async (client) => {
-    const user = (await client.query(
-      'UPDATE users SET password_hash=$1, recovery_hash=NULL WHERE email=$2 AND recovery_hash=$3 AND closed_at IS NULL RETURNING id',
-      [hash, email, hashCode(code)],
-    )).rows[0];
-    if (!user) throw new ApiError(401, 'That email and recovery code do not match.');
-    await client.query('DELETE FROM sessions WHERE user_id=$1', [user.id]);
-    return { userId: user.id as string, recoveryCode: await issueRecoveryCode(user.id, client) };
+    const result = await client.query<{ user_id: string | null }>(
+      'SELECT public.consume_user_recovery_code($1, $2, $3) AS user_id',
+      [email, hashCode(code), hash],
+    );
+    const userId = result.rows[0]?.user_id;
+    if (!userId) throw new ApiError(401, 'That email and recovery code do not match.');
+    await client.query('DELETE FROM sessions WHERE user_id=$1', [userId]);
+    return { userId, recoveryCode: await issueRecoveryCode(userId, client) };
   });
   if (!(await startSession(userId, hash))) throw new ApiError(401, 'Recovery was superseded. Use the latest recovery code.');
   return { recoveryCode };
