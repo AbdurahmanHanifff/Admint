@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { currentUser, type Role, type User } from './auth';
 import { db } from './db';
@@ -9,13 +10,17 @@ export class ApiError extends Error {
 }
 
 export async function rateLimit(key: string, limit: number, windowSeconds: number) {
-  const result = await db().query<{ hits: number }>(
+  const database = db();
+  // Pseudonymize account, email, and IP-based identifiers before persisting counters.
+  // DATABASE_URL is a server-only secret; rotating it also rotates these short-lived identifiers.
+  const keyDigest = createHmac('sha256', process.env.DATABASE_URL!).update(key).digest('hex');
+  const result = await database.query<{ hits: number }>(
     `INSERT INTO rate_limits AS r VALUES ($1, 1, now())
      ON CONFLICT (key) DO UPDATE SET
        hits = CASE WHEN r.window_start < now() - make_interval(secs => $2) THEN 1 ELSE r.hits + 1 END,
        window_start = CASE WHEN r.window_start < now() - make_interval(secs => $2) THEN now() ELSE r.window_start END
      RETURNING hits`,
-    [key, windowSeconds],
+    [keyDigest, windowSeconds],
   );
   if (result.rows[0].hits > limit) throw new ApiError(429, 'Too many attempts. Try again later.');
 }
