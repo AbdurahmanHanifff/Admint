@@ -37,5 +37,5 @@ test('wallet UI signs messages only and never sends transactions', () => { const
 
 test('global CSS side-effect imports have an ambient module declaration', () => {
   const cssTypes = source('types/assets.d.ts');
-  assert.match(cssTypes,/declare module ['"]\\*\\.css['"]/);
+  assert.ok(cssTypes.includes("declare module '*.css' {}"));
 });
