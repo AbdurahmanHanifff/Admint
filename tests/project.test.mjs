@@ -42,3 +42,12 @@ test('health endpoint turns database configuration failures into a safe 503', ()
   assert.match(route,/Cache-Control/);
   assert.doesNotMatch(route,/detail\.message/);
 });
+
+test('health endpoint distinguishes unavailable database from healthy prototype', () => {
+  const route = source('app/api/health/route.ts');
+  assert.match(route, /status:\s*database\s*\?\s*'prototype'\s*:\s*'unavailable'/);
+  assert.match(route, /status:\s*database\s*\?\s*200\s*:\s*503/);
+  assert.match(route, /readiness:\s*'not_ready'/);
+  assert.match(route, /realRewards:\s*false/);
+  assert.match(route, /payouts:\s*false/);
+});
