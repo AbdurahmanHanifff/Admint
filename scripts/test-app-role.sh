@@ -147,13 +147,16 @@ BEGIN
   IF NOT has_function_privilege('admint_app', 'public.set_user_recovery_hash(uuid,text)', 'EXECUTE')
      OR NOT has_function_privilege('admint_app', 'public.set_user_password_if_current(uuid,text,text)', 'EXECUTE')
      OR NOT has_function_privilege('admint_app', 'public.consume_user_recovery_code(text,text,text)', 'EXECUTE')
-     OR NOT has_function_privilege('admint_app', 'public.close_user_account(uuid)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'app role is missing scoped credential-management function privileges';
+     OR NOT has_function_privilege('admint_app', 'public.close_user_account(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('admint_app', 'public.claim_first_admin(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'app role is missing scoped credential/first-admin function privileges';
   END IF;
   IF has_function_privilege('anon', 'public.set_user_recovery_hash(uuid,text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.set_user_recovery_hash(uuid,text)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.close_user_account(uuid)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.close_user_account(uuid)', 'EXECUTE') THEN
+     OR has_function_privilege('authenticated', 'public.close_user_account(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.claim_first_admin(uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.claim_first_admin(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'browser-facing roles must not execute privileged account functions';
   END IF;
   IF has_table_privilege('admint_app', 'users', 'DELETE')
