@@ -28,7 +28,7 @@ test('baseline response security headers include restrictive CSP directives', ()
 
 test('local Node runtime matches the CI Node major version', () => {
   assert.equal(source('.nvmrc').trim(),'22');
-  assert.match(pkg.engines.node,/>=20\.9/);
+  assert.equal(pkg.engines.node,'22.x');
 });
 
 test('README states the app is test mode with no payouts', () => { const readme = source('README.md'); assert.match(readme,/test mode/i); assert.match(readme,/does not.*send cryptocurrency/i); });
