@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import { NextResponse } from 'next/server';
 import { currentUser, type Role, type User } from './auth';
 import { db } from './db';
@@ -9,12 +10,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function rateLimit(key: string, limit: number, windowSeconds: number) {
-  const database = db();
+export async function rateLimit(key: string, limit: number, windowSeconds: number, client: Pick<PoolClient, 'query'> = db()) {
   // Pseudonymize account, email, and IP-based identifiers before persisting counters.
   // DATABASE_URL is a server-only secret; rotating it also rotates these short-lived identifiers.
   const keyDigest = createHmac('sha256', process.env.DATABASE_URL!).update(key).digest('hex');
-  const result = await database.query<{ hits: number }>(
+  const result = await client.query<{ hits: number }>(
     `INSERT INTO rate_limits AS r VALUES ($1, 1, now())
      ON CONFLICT (key) DO UPDATE SET
        hits = CASE WHEN r.window_start < now() - make_interval(secs => $2) THEN 1 ELSE r.hits + 1 END,
@@ -136,7 +136,8 @@ export function uuid(body: Body, field: string) {
 
 /** The client address, only where the host sets the header itself (so it cannot be spoofed). */
 export function clientIp(request: Request) {
-  return process.env.VERCEL ? (request.headers.get('x-vercel-forwarded-for') ?? 'unknown') : 'local';
+  const header = process.env.VERCEL ? 'x-vercel-forwarded-for' : process.env.CLIENT_IP_HEADER;
+  return header ? (request.headers.get(header) ?? 'unknown') : 'local';
 }
 
 export function newPassword(body: Body, field = 'password') {
