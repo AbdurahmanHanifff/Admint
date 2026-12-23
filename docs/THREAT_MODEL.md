@@ -32,3 +32,7 @@ This threat model covers the current AdMint test-mode application and the planne
 
 ## Launch gates
 No real ads, points redeemable for value, advertiser deposits, or crypto payouts until authentication, server APIs, secure ledger, provider integrations, legal approval, independent security review, production CI, monitoring, incident response and end-to-end tests are complete. This document is planning guidance, not proof that mitigations exist.
+
+
+## Trusted client IP configuration
+`CLIENT_IP_HEADER` may only be configured for a reverse proxy that overwrites the header with the real client address. Never trust a client-supplied forwarding header. Vercel uses its platform-provided `x-vercel-forwarded-for`; other hosts default to no IP-based limit until an explicitly trusted header is configured.
