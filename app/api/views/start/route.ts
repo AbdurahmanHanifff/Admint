@@ -1,8 +1,8 @@
-import { ApiError, post, rateLimit, requireUser, uuid } from '../../../../lib/api';
+import { ApiError, clientIp, post, rateLimit, requireUser, uuid } from '../../../../lib/api';
 import { db } from '../../../../lib/db';
-import { DAILY_VIEW_CAP } from '../../../../lib/rules';
+import { DAILY_VIEW_CAP, EARN_PER_ADDRESS } from '../../../../lib/rules';
 
-export const POST = post(async (body) => {
+export const POST = post(async (body, request) => {
   const user = await requireUser('viewer');
   await rateLimit(`view:${user.id}`, 120, 3600);
   const campaignId = uuid(body, 'campaignId');
@@ -11,6 +11,12 @@ export const POST = post(async (body) => {
     [campaignId],
   )).rows[0];
   if (!campaign) throw new ApiError(409, 'That campaign is not available.');
+  // Say so before the viewer sits through an ad that cannot be rewarded.
+  const ip = clientIp(request);
+  if (ip !== 'local') {
+    const used = await db().query("SELECT 1 FROM rate_limits WHERE key=$1 AND hits >= $2 AND window_start > now() - interval '1 day'", [`earn-ip:${ip}`, EARN_PER_ADDRESS]);
+    if (used.rowCount) throw new ApiError(429, 'This network has reached its daily reward limit.');
+  }
   const today = "(now() AT TIME ZONE 'utc')::date";
   const done = await db().query(`SELECT count(*)::int AS n FROM ad_views WHERE user_id=$1 AND view_day=${today} AND completed_at IS NOT NULL`, [user.id]);
   if (done.rows[0].n >= DAILY_VIEW_CAP) throw new ApiError(429, 'Daily view limit reached.');
