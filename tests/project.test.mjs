@@ -420,3 +420,19 @@ test('viewer countdown keeps one timer per active ad view', () => {
   assert.match(viewer, /Math\.max\(0, n - 1\)/);
   assert.match(viewer, /\}, \[view\]\);/);
 });
+
+test('last administrator closure and bootstrap guard are enforced and audited', () => {
+  const account = source('app/api/account/route.ts');
+  const page = source('app/account/page.tsx');
+  const forms = source('components/account-forms.tsx');
+  const script = source('scripts/make-admin.mjs');
+  assert.match(account, /The last active administrator cannot close this account/);
+  assert.match(account, /pg_advisory_xact_lock\(727002\)/);
+  assert.match(page, /canCloseAccount=/);
+  assert.match(forms, /canCloseAccount/);
+  assert.match(script, /MIGRATION_DATABASE_URL/);
+  assert.doesNotMatch(script, /process\.env\.DATABASE_URL/);
+  assert.match(script, /active administrator already exists/);
+  assert.match(script, /admin\.claim/);
+  assert.match(source('README.md'), /MIGRATION_DATABASE_URL=\"\$DATABASE_URL\" npm run make-admin/);
+});
