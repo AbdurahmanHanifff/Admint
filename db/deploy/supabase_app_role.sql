@@ -17,6 +17,7 @@ DECLARE
   column_grant record;
   inherited_role record;
   user_select_column record;
+  insert_column record;
 BEGIN
   FOR inherited_role IN
     SELECT parent.rolname
@@ -38,6 +39,19 @@ BEGIN
     EXECUTE format('REVOKE SELECT (%I) ON public.users FROM admint_app', user_select_column.attname);
   END LOOP;
 
+  FOR insert_column IN
+    SELECT c.relname, a.attname
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_attribute a ON a.attrelid = c.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = ANY (ARRAY['users','sessions','rate_limits','campaigns','ad_views','point_ledger','wallet_challenges','wallets','audit_events','campaign_reports'])
+      AND a.attnum > 0
+      AND NOT a.attisdropped
+  LOOP
+    EXECUTE format('REVOKE INSERT (%I) ON public.%I FROM admint_app', insert_column.attname, insert_column.relname);
+  END LOOP;
+
   FOR column_grant IN
     SELECT c.relname, a.attname
     FROM pg_class c
@@ -53,52 +67,61 @@ BEGIN
 END
 $$;
 
-GRANT INSERT ON users TO admint_app;
+GRANT INSERT (email, password_hash, role) ON users TO admint_app;
 GRANT SELECT (id, email, role, password_hash, closed_at) ON users TO admint_app;
 GRANT UPDATE (email, password_hash, recovery_hash, role, closed_at) ON users TO admint_app;
 DROP POLICY IF EXISTS app_access ON users;
 CREATE POLICY app_access ON users TO admint_app USING (true) WITH CHECK (true);
 
-GRANT SELECT, INSERT, DELETE ON sessions TO admint_app;
+GRANT SELECT, DELETE ON sessions TO admint_app;
+GRANT INSERT (token_hash, user_id, expires_at) ON sessions TO admint_app;
 DROP POLICY IF EXISTS app_access ON sessions;
 CREATE POLICY app_access ON sessions TO admint_app USING (true) WITH CHECK (true);
 
-GRANT SELECT, INSERT, DELETE ON rate_limits TO admint_app;
+GRANT SELECT, DELETE ON rate_limits TO admint_app;
+GRANT INSERT (key, hits, window_start) ON rate_limits TO admint_app;
 GRANT UPDATE (hits, window_start) ON rate_limits TO admint_app;
 DROP POLICY IF EXISTS app_access ON rate_limits;
 CREATE POLICY app_access ON rate_limits TO admint_app USING (true) WITH CHECK (true);
 
-GRANT SELECT, INSERT ON campaigns TO admint_app;
+GRANT SELECT ON campaigns TO admint_app;
+GRANT INSERT (name, message, link, duration_seconds, reward_points, view_limit, owner_id) ON campaigns TO admint_app;
 GRANT UPDATE (name, message, link, duration_seconds, reward_points, view_limit, views_used, status, approved_at, review_note, revision, submitted_at) ON campaigns TO admint_app;
 DROP POLICY IF EXISTS app_access ON campaigns;
 CREATE POLICY app_access ON campaigns TO admint_app USING (true) WITH CHECK (true);
 
-GRANT SELECT, INSERT ON ad_views TO admint_app;
+GRANT SELECT ON ad_views TO admint_app;
+GRANT INSERT (user_id, campaign_id) ON ad_views TO admint_app;
 GRANT UPDATE (started_at, completed_at) ON ad_views TO admint_app;
 DROP POLICY IF EXISTS app_access ON ad_views;
 CREATE POLICY app_access ON ad_views TO admint_app USING (true) WITH CHECK (true);
 
-GRANT SELECT, INSERT ON point_ledger TO admint_app;
+GRANT SELECT ON point_ledger TO admint_app;
+GRANT INSERT (user_id, view_id, points) ON point_ledger TO admint_app;
 DROP POLICY IF EXISTS app_access ON point_ledger;
 CREATE POLICY app_access ON point_ledger TO admint_app USING (true) WITH CHECK (true);
 
-GRANT SELECT, INSERT, DELETE ON wallet_challenges TO admint_app;
+GRANT SELECT, DELETE ON wallet_challenges TO admint_app;
+GRANT INSERT (user_id, address, chain_id, message, expires_at) ON wallet_challenges TO admint_app;
 GRANT UPDATE (consumed_at) ON wallet_challenges TO admint_app;
 DROP POLICY IF EXISTS app_access ON wallet_challenges;
 CREATE POLICY app_access ON wallet_challenges TO admint_app USING (true) WITH CHECK (true);
 
-GRANT SELECT, INSERT, DELETE ON wallets TO admint_app;
+GRANT SELECT, DELETE ON wallets TO admint_app;
+GRANT INSERT (user_id, address, chain_id) ON wallets TO admint_app;
 GRANT UPDATE (chain_id, verified_at) ON wallets TO admint_app;
 DROP POLICY IF EXISTS app_access ON wallets;
 CREATE POLICY app_access ON wallets TO admint_app USING (true) WITH CHECK (true);
 
-GRANT SELECT, INSERT ON audit_events TO admint_app;
+GRANT SELECT ON audit_events TO admint_app;
+GRANT INSERT (actor_id, action, target_id) ON audit_events TO admint_app;
 DROP POLICY IF EXISTS app_access ON audit_events;
 CREATE POLICY app_access ON audit_events TO admint_app USING (true) WITH CHECK (true);
 
 REVOKE EXECUTE ON FUNCTION reject_mutation() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON campaign_reports FROM anon, authenticated;
-GRANT SELECT, INSERT ON campaign_reports TO admint_app;
+GRANT SELECT ON campaign_reports TO admint_app;
+GRANT INSERT (campaign_id, user_id, reason) ON campaign_reports TO admint_app;
 GRANT UPDATE (reason) ON campaign_reports TO admint_app;
 DROP POLICY IF EXISTS app_access ON campaign_reports;
 CREATE POLICY app_access ON campaign_reports TO admint_app USING (true) WITH CHECK (true);
