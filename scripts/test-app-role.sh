@@ -9,6 +9,17 @@ DO \$\$ BEGIN
 END \$\$;
 SQL
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/deploy/supabase_app_role.sql
+# Simulate an accidental inherited role grant; schema hardening must remove membership, not merely set NOINHERIT.
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='admint_app_parent') THEN
+    CREATE ROLE admint_app_parent NOLOGIN;
+  END IF;
+END
+$;
+GRANT admint_app_parent TO admint_app;
+SQL
 # Schema hardening must preserve the active runtime's narrowly scoped table access.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/008_harden_public_schema.sql
 # Simulate a legacy role with broad UPDATE grants, then verify migration 007 safely tightens it.
