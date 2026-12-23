@@ -3,6 +3,7 @@
 GRANT USAGE ON SCHEMA public TO admint_app;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
 -- Reset any previous broad grants before applying the documented application permissions.
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM admint_app;
 DO $$
 DECLARE
   column_grant record;
