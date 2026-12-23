@@ -58,7 +58,13 @@ export async function endSession() {
     if (token) await db().query('DELETE FROM sessions WHERE token_hash=$1', [sha256(token)]);
   } finally {
     // Clear the browser cookie even when database revocation fails.
-    jar.set(COOKIE, '', {\n      httpOnly: true,\n      sameSite: 'lax',\n      secure: process.env.NODE_ENV === 'production',\n      path: '/',\n      maxAge: 0,\n    });
+    jar.set(COOKIE, '', {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 0,
+    });
   }
 }
 
