@@ -215,3 +215,15 @@ test('two ads cannot be watched in the same seconds', async () => {
   await db.query("UPDATE ad_views SET completed_at = completed_at - interval '1 minute' WHERE id = ANY($1) AND completed_at IS NOT NULL", [ids]);
   assert.equal((await watcher('/api/views/complete', { viewId: ids[both.findIndex((r) => r.status !== 200)] })).status, 200);
 });
+
+
+test('health endpoint reports test mode and database readiness without caching', async () => {
+  const response = await fetch(`${BASE}/api/health`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const body = await response.json();
+  assert.equal(body.mode, 'test');
+  assert.equal(body.database, true);
+  assert.equal(body.productionReady, false);
+  assert.equal(body.payouts, false);
+});
