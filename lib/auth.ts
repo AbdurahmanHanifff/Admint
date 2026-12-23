@@ -38,17 +38,24 @@ async function removeExpired() {
   }
 }
 
-export async function startSession(userId: string) {
+export async function startSession(userId: string, passwordHash?: string) {
   const token = randomBytes(32).toString('base64url');
-  await db().query("INSERT INTO sessions VALUES ($1, $2, now() + make_interval(secs => $3))", [sha256(token), userId, MAX_AGE]);
+  const created = await db().query(
+    `INSERT INTO sessions (token_hash, user_id, expires_at)
+     SELECT $1, id, now() + make_interval(secs => $3) FROM users
+     WHERE id=$2 AND closed_at IS NULL AND ($4::text IS NULL OR password_hash=$4) FOR SHARE`,
+    [sha256(token), userId, MAX_AGE, passwordHash ?? null],
+  );
+  if (!created.rowCount) return false;
   after(removeExpired);
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: process.env.NODE_ENV === 'production' && process.env.INSECURE_COOKIES !== '1',
     path: '/',
     maxAge: MAX_AGE,
   });
+  return true;
 }
 
 export async function endSession() {
@@ -80,9 +87,9 @@ export const currentUser = cache(async (): Promise<User | null> => {
 });
 
 /** Shown once. Only its hash is stored. Replaces email-based password reset. */
-export async function issueRecoveryCode(userId: string) {
+export async function issueRecoveryCode(userId: string, client: Pick<PoolClient, 'query'> = db()) {
   const code = randomBytes(15).toString('base64url');
-  await db().query('UPDATE users SET recovery_hash=$1 WHERE id=$2', [sha256(code), userId]);
+  await client.query('UPDATE users SET recovery_hash=$1 WHERE id=$2', [sha256(code), userId]);
   return code;
 }
 export const hashCode = sha256;
