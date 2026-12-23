@@ -11,13 +11,13 @@ SQL
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/deploy/supabase_app_role.sql
 # Simulate an accidental inherited role grant; schema hardening must remove membership, not merely set NOINHERIT.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='admint_app_parent') THEN
     CREATE ROLE admint_app_parent NOLOGIN;
   END IF;
 END
-$;
+$$;
 GRANT admint_app_parent TO admint_app;
 SQL
 # Schema hardening must preserve the active runtime's narrowly scoped table access.
@@ -27,13 +27,16 @@ psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE ON users, rate_limit
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE (created_at) ON users TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/007_column_level_update_grants.sql
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/008_harden_public_schema.sql
+# Simulate a legacy role with broad user-table and sensitive-column reads before migration 009.
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT SELECT ON users TO admint_app"
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT SELECT (recovery_hash, created_at) ON users TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/009_column_level_user_select.sql
 # Verify that objects created after migration 008 do not regain browser/PUBLIC default ACLs.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE public.admint_default_acl_test (id integer);
 CREATE SEQUENCE public.admint_default_acl_sequence;
-CREATE FUNCTION public.admint_default_acl_function() RETURNS integer LANGUAGE sql AS $ SELECT 1 $;
-DO $
+CREATE FUNCTION public.admint_default_acl_function() RETURNS integer LANGUAGE sql AS $$ SELECT 1 $$;
+DO $$
 BEGIN
   IF has_table_privilege('anon', 'public.admint_default_acl_test', 'SELECT')
      OR has_table_privilege('authenticated', 'public.admint_default_acl_test', 'SELECT')
@@ -51,7 +54,7 @@ BEGIN
     RAISE EXCEPTION 'new public functions must not inherit PUBLIC/browser/runtime execution grants';
   END IF;
 END
-$;
+$$;
 DROP FUNCTION public.admint_default_acl_function();
 DROP SEQUENCE public.admint_default_acl_sequence;
 DROP TABLE public.admint_default_acl_test;
