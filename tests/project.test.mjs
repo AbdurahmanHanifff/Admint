@@ -330,3 +330,39 @@ test('privacy notice accurately describes pseudonymized records retained after a
   assert.match(privacy,/this is not full erasure of historical records/);
   assert.match(source('app/api/account/route.ts'),/closed-\' \|\| id \|\| \'@invalid/);
 });
+
+test('numeric API fields reject coercion and unsafe JSON integers', () => {
+  const api = source('lib/api.ts');
+  assert.match(api, /typeof value !== 'number' \|\| !Number\.isSafeInteger\(value\)/);
+  assert.match(api, /JSON API integers must be actual safe JSON numbers/);
+});
+
+test('wallet challenge creation is rate limited per trusted network as well as per account', () => {
+  const route = source('app/api/wallet/challenge/route.ts');
+  assert.match(route, /clientIp, post, rateLimit/);
+  assert.match(route, /wallet-challenge-ip:/);
+  assert.match(route, /rateLimit\(\`wallet:\$\{user\.id\}\`, 20, 3600\)/);
+  assert.match(route, /rateLimit\(\`wallet-challenge-ip:\$\{ip\}\`, 60, 3600\)/);
+});
+
+test('admin campaign moderation actions have an account-level rate limit', () => {
+  const route = source('app/api/campaigns/status/route.ts');
+  assert.match(route, /admin-status:/);
+  assert.match(route, /rateLimit\(\`admin-status:\$\{user\.id\}\`, 120, 3600\)/);
+});
+
+test('public schema migration protects existing objects, default ACLs and runtime role flags', () => {
+  const migration = source('db/migrations/008_harden_public_schema.sql');
+  const grants = source('db/deploy/supabase_app_role.sql');
+  const roleTest = source('scripts/test-app-role.sh');
+  assert.match(migration, /REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC/);
+  assert.match(migration, /ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC/);
+  assert.match(migration, /ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC/);
+  assert.match(migration, /NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT/);
+  assert.match(migration, /Preserve its required table grants/);
+  assert.match(grants, /REVOKE CREATE ON SCHEMA public FROM PUBLIC, anon, authenticated, admint_app/);
+  assert.match(roleTest, /has_schema_privilege\('admint_app', 'public', 'CREATE'\)/);
+  assert.match(roleTest, /pg_auth_members/);
+  assert.match(roleTest, /rolinherit/);
+  assert.match(source('scripts/verify-project.mjs'), /db\/migrations\/008_harden_public_schema\.sql/);
+});
