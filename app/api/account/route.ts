@@ -7,7 +7,7 @@ export const POST = post(async (body) => {
   const user = await requireUser('viewer', 'advertiser', 'admin');
   await rateLimit(`account:${user.id}`, 10, 900);
   const action = text(body, 'action', 20);
-  const current = typeof body.current === 'string' ? body.current.slice(0, 200) : '';
+  const current = typeof body.current === 'string' && body.current.length <= 200 ? body.current : '';
   const stored = (await db().query('SELECT password_hash FROM users WHERE id=$1', [user.id])).rows[0].password_hash;
   if (!(await checkPassword(current, stored))) throw new ApiError(401, 'Current password is wrong.');
 
