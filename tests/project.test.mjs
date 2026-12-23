@@ -54,3 +54,20 @@ test('wallet verification and unlink operations are rate limited and unlink is a
   assert.match(unlink, /wallet\.unlink/);
   assert.match(unlink, /isEvmAddress\(address\)/);
 });
+
+test('production sessions use a Secure host-only cookie with no insecure override', () => {
+  const auth = source('lib/auth.ts');
+  assert.match(auth, /__Host-admint_session/);
+  assert.match(auth, /secure:\s*process\.env\.NODE_ENV\s*===\s*'production'/);
+  assert.doesNotMatch(auth, /INSECURE_COOKIES/);
+  assert.match(auth, /maxAge:\s*0/);
+});
+
+test('database cleanup and pool errors do not log raw driver messages', () => {
+  const auth = source('lib/auth.ts');
+  const db = source('lib/db.ts');
+  assert.match(auth, /cleanup failed', detail\.code \?\? detail\.name/);
+  assert.match(db, /database connection error', error\.code \?\? error\.name/);
+  assert.doesNotMatch(auth, /cleanup failed', .*\.message/);
+  assert.doesNotMatch(db, /database connection error', .*\.message/);
+});
