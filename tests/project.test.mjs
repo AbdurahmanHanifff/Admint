@@ -166,7 +166,7 @@ test('hosted database grants avoid unnecessary destructive permissions', () => {
   const grants = source('db/deploy/supabase_app_role.sql');
   const migration = source('db/migrations/005_app_role_least_privilege.sql');
   const roleTest = source('scripts/test-app-role.sh');
-  assert.match(grants, /GRANT INSERT ON (?:public\\.)?users TO admint_app/);
+  assert.match(grants, /GRANT INSERT \(email, password_hash, role\) ON users TO admint_app/);
   assert.match(grants, /GRANT SELECT \(id, email, role, password_hash, closed_at\) ON users TO admint_app/);
   assert.match(grants, /GRANT SELECT, INSERT ON campaigns TO admint_app/);
   assert.match(grants, /GRANT SELECT, INSERT ON ad_views TO admint_app/);
