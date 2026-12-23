@@ -144,3 +144,9 @@ test('admin route denies anonymous and non-admin users before private queries', 
   assert.ok(page.indexOf("if (!user) redirect('/login')") < page.indexOf('db().query'));
   assert.ok(page.indexOf("if (user.role !== 'admin') notFound()") < page.indexOf('db().query'));
 });
+
+test('CSP grants inline style tags by nonce instead of unsafe-inline', () => {
+  const proxy = source('proxy.ts');
+  assert.match(proxy, /style-src 'self' 'nonce-\$\{nonce\}'/);
+  assert.doesNotMatch(proxy, /style-src[^\n]*unsafe-inline/);
+});
