@@ -64,6 +64,7 @@ test('accounts: admin cannot be self-assigned, cross-origin writes are refused',
   viewer2 = await account('viewer2', 'viewer');
   assert.equal((await db.query('SELECT role FROM users WHERE email=$1', [admin.email])).rows[0].role, 'viewer');
   await db.query("UPDATE users SET role='admin' WHERE email=$1", [admin.email]);
+  assert.equal((await admin('/api/account', { action: 'close', current: 'correct-horse-battery' })).status, 409, 'the last active administrator cannot close their account');
   assert.equal((await viewer('/api/auth/logout', {}, 'https://evil.example')).status, 403);
   assert.equal((await client()('/api/auth/login', { email: viewer.email, password: 'wrong-password' })).status, 401);
   assert.equal((await client()('/api/auth/login', { email: viewer.email, password: 'correct-horse-battery' })).status, 200);
