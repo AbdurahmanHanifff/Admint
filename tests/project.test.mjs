@@ -339,7 +339,7 @@ test('privacy notice accurately describes pseudonymized records retained after a
   assert.match(privacy,/Campaign submissions and their moderation history, ad-view records, campaign reports, test-point ledger entries and audit events are retained/);
   assert.match(privacy,/pseudonymized, not anonymous/);
   assert.match(privacy,/does not currently perform full erasure or have an automated deletion schedule for historical records/);
-  assert.match(source('app/api/account/route.ts'),/closed-\' \|\| id \|\| \'@invalid/);
+  assert.match(source('db/migrations/011_secure_credential_mutations.sql'), /closed-.*id.*@invalid/);
 });
 
 test('numeric API fields reject coercion and unsafe JSON integers', () => {
