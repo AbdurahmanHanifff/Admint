@@ -58,3 +58,80 @@ test('Next.js 16 request proxy uses the current proxy convention', () => {
   assert.match(proxy,/nonce-/);
   assert.ok(!existsSync('middleware.ts'), 'deprecated middleware convention is removed');
 });
+
+test('password verification rejects malformed stored hashes safely', () => {
+  const auth = source('lib/auth.ts');
+  assert.match(auth, /!\/\^\[0-9a-f\]\{32\}\$\/i\.test\(salt/);
+  assert.match(auth, /!\/\^\[0-9a-f\]\{128\}\$\/i\.test\(hash/);
+});
+
+test('logout clears the browser cookie even if session revocation fails', () => {
+  const auth = source('lib/auth.ts');
+  assert.match(auth, /finally\s*\{\s*\/\/ Clear the browser cookie[\s\S]*?jar\.set\(COOKIE, ''/);
+  assert.match(auth, /maxAge:\s*0/);
+});
+
+test('wallet verification and unlink operations are rate limited and unlink is audited', () => {
+  const verify = source('app/api/wallet/verify/route.ts');
+  const unlink = source('app/api/wallet/unlink/route.ts');
+  assert.match(verify, /wallet-verify:/);
+  assert.match(verify, /wallet-verify-ip:/);
+  assert.match(unlink, /wallet-unlink:/);
+  assert.match(unlink, /wallet\.unlink/);
+  assert.match(unlink, /isEvmAddress\(address\)/);
+});
+
+test('production sessions use a Secure host-only cookie with no insecure override', () => {
+  const auth = source('lib/auth.ts');
+  assert.match(auth, /__Host-admint_session/);
+  assert.match(auth, /secure:\s*process\.env\.NODE_ENV\s*===\s*'production'/);
+  assert.doesNotMatch(auth, /INSECURE_COOKIES/);
+  assert.match(auth, /maxAge:\s*0/);
+});
+
+test('database cleanup and pool errors do not log raw driver messages', () => {
+  const auth = source('lib/auth.ts');
+  const db = source('lib/db.ts');
+  assert.match(auth, /cleanup failed', detail\.code \?\? detail\.name/);
+  assert.match(db, /database connection error', error\.code \?\? error\.name/);
+  assert.doesNotMatch(auth, /cleanup failed', .*\.message/);
+  assert.doesNotMatch(db, /database connection error', .*\.message/);
+});
+
+test('POST origin checks compare full scheme, host, and port', () => {
+  const api = source('lib/api.ts');
+  assert.match(api, /new URL\(request\.url\)\.origin/);
+  assert.match(api, /new URL\(origin\)\.origin !== expectedOrigin/);
+});
+
+test('sponsor links require HTTPS and reject embedded credentials', () => {
+  const api = source('app/api/campaigns/route.ts');
+  assert.match(api, /destination\.protocol !== 'https:'/);
+  assert.match(api, /destination\.username/);
+  assert.match(api, /destination\.password/);
+});
+
+test('health endpoint reports unavailable database status as 503 without caching', () => {
+  const route = source('app/api/health/route.ts');
+  assert.match(route, /status:\s*database\s*\?\s*'prototype'\s*:\s*'unavailable'/);
+  assert.match(route, /status:\s*database\s*\?\s*200\s*:\s*503/);
+  assert.match(route, /Cache-Control/);
+  assert.doesNotMatch(route, /detail\.message/);
+});
+
+test('runtime and framework dependencies are pinned to security-patched versions', () => {
+  assert.equal(pkg.engines.node, '22.x');
+  assert.equal(pkg.dependencies.next, '16.5.3');
+  assert.equal(pkg.dependencies.react, '19.3.1');
+  assert.equal(pkg.dependencies['react-dom'], '19.3.1');
+  assert.equal(pkg.devDependencies.typescript, '7.1.2');
+});
+
+test('CI and Vercel install scripts use lockfile-driven installs', () => {
+  assert.match(source('.github/workflows/ci.yml'), /npm ci/);
+  assert.match(source('scripts/hosted-install.sh'), /npm ci/);
+});
+
+test('production responses include HSTS', () => {
+  assert.match(source('next.config.ts'), /Strict-Transport-Security/);
+});
