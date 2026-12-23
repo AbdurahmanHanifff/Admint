@@ -5,5 +5,5 @@ Next.js App Router. Server components read PostgreSQL; writes go through `app/ap
 ## Wallet linking
 Server-issued, single-use, five-minute challenge bound to domain, account, address and chain; signature verified server-side.
 
-## Explicitly absent
+## Database role boundary\n\nThe hosted runtime role is a dedicated `NOINHERIT`, non-superuser, non-replicating, non-bypass role. It receives schema `USAGE`, no schema `CREATE`, no sequence access, and column-scoped `UPDATE` grants only. Migrations run separately with the database-owner credential; migration 008 revokes `PUBLIC` access to existing objects and applies safe default privileges for objects created by that migration owner. Re-run the role-grant script after changing application table permissions.\n\n## Explicitly absent
 Advertiser payments, redeemable rewards, payouts, third-party ad delivery, email verification, fraud detection.
