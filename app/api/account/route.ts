@@ -12,10 +12,17 @@ export const POST = post(async (body) => {
   if (!(await checkPassword(current, stored))) throw new ApiError(401, 'Current password is wrong.');
 
   if (action === 'password') {
-    await db().query('UPDATE users SET password_hash=$1 WHERE id=$2', [await hashPassword(newPassword(body)), user.id]);
-    await db().query('DELETE FROM sessions WHERE user_id=$1', [user.id]);
-    await startSession(user.id);
-    return { message: 'Password changed. Other devices were signed out.' };
+    const hash = await hashPassword(newPassword(body));
+    // The old recovery code is replaced too, so someone who copied it cannot take the account back.
+    const recoveryCode = await transaction(async (client) => {
+      // Fails if a recovery or another change landed after the current password was checked.
+      const changed = await client.query('UPDATE users SET password_hash=$1 WHERE id=$2 AND password_hash=$3 AND closed_at IS NULL', [hash, user.id, stored]);
+      if (!changed.rowCount) throw new ApiError(401, 'Current password is wrong.');
+      await client.query('DELETE FROM sessions WHERE user_id=$1', [user.id]);
+      return issueRecoveryCode(user.id, client);
+    });
+    await startSession(user.id, hash);
+    return { message: 'Password changed. Other devices were signed out.', recoveryCode };
   }
   if (action === 'recovery') return { recoveryCode: await issueRecoveryCode(user.id) };
   if (action === 'admin') {
