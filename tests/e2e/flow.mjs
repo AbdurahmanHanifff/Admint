@@ -1,5 +1,6 @@
 // Runs the built app against a real, already-migrated PostgreSQL database.
 import test, { after, before } from 'node:test';
+import { createHmac } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import pg from 'pg';
@@ -29,11 +30,11 @@ after(async () => { server?.kill(); await db.end(); });
 
 function client() {
   let cookie = '';
-  const call = async (path, body, origin = BASE) => {
+  const call = async (path, body, origin = BASE, ip = '198.51.100.42') => {
     const r = await fetch(BASE + path, {
       method: body ? 'POST' : 'GET',
       redirect: 'manual',
-      headers: { cookie, ...(body ? { origin, 'content-type': 'application/json' } : {}) },
+      headers: { cookie, 'x-test-client-ip': ip, ...(body ? { origin, 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     const set = r.headers.get('set-cookie');
@@ -252,4 +253,15 @@ test('password change replaces the recovery code; bad links and huge bodies are 
   assert.equal((await reset(changed.body.recoveryCode)).status, 200);
   assert.equal((await advertiser('/api/campaigns', { ...draft, link: 'https://good.example@evil.example/' })).status, 400);
   assert.equal((await client()('/api/auth/login', { email, password: 'x'.repeat(20_000) })).status, 413);
+});
+
+test('network reward cap blocks new views before a viewer wastes time', async () => {
+  await db.query('DELETE FROM rate_limits');
+  const id = (await advertiser('/api/campaigns', { ...draft, viewLimit: 10 })).body.id;
+  await advertiser('/api/campaigns/status', { id, action: 'submit' });
+  await admin('/api/campaigns/status', { id, action: 'approve', revision: 1 });
+  const secret = process.env.APP_DATABASE_URL ?? process.env.DATABASE_URL;
+  const key = createHmac('sha256', secret).update('earn-ip:203.0.113.88').digest('hex');
+  await db.query('INSERT INTO rate_limits (key, hits, window_start) VALUES ($1, 200, now())', [key]);
+  assert.equal((await viewer('/api/views/start', { campaignId: id }, BASE, '203.0.113.88')).status, 429);
 });
