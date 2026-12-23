@@ -18,8 +18,9 @@ export const POST = post(async (body) => {
   if (!Object.hasOwn(ACTIONS, action)) throw new ApiError(400, 'Unknown action.');
   const [role, from, to] = ACTIONS[action];
   const user = await requireUser(role);
-  // Every change adds a permanent audit row, so one account cannot flood the log.
+  // Bound both advertiser status churn and privileged moderation/audit volume.
   if (role === 'advertiser') await rateLimit(`status:${user.id}`, 60, 3600);
+  else await rateLimit(`admin-status:${user.id}`, 120, 3600);
   const id = uuid(body, 'id');
   const note = to === 'rejected' ? text(body, 'reason', 200) : null;
   // A review decision names the submission the admin actually read.
