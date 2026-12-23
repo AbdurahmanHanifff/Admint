@@ -64,6 +64,8 @@ test('accounts: admin cannot be self-assigned, cross-origin writes are refused',
   assert.equal((await db.query('SELECT role FROM users WHERE email=$1', [admin.email])).rows[0].role, 'viewer');
   await db.query("UPDATE users SET role='admin' WHERE email=$1", [admin.email]);
   assert.equal((await viewer('/api/auth/logout', {}, 'https://evil.example')).status, 403);
+  assert.equal((await viewer('/api/auth/logout', {}, BASE.replace('http:', 'https:'))).status, 403, 'same host over a different scheme is a different origin');
+  assert.equal((await viewer('/api/auth/logout', {}, BASE.replace(String(PORT), String(PORT + 1)))).status, 403, 'same host over a different port is a different origin');
   assert.equal((await client()('/api/auth/login', { email: viewer.email, password: 'wrong-password' })).status, 401);
   assert.equal((await client()('/api/auth/login', { email: viewer.email, password: 'correct-horse-battery' })).status, 200);
 });
@@ -71,6 +73,8 @@ test('accounts: admin cannot be self-assigned, cross-origin writes are refused',
 test('campaign review: only an admin approves', async () => {
   assert.equal((await viewer('/api/campaigns', draft)).status, 403);
   assert.equal((await advertiser('/api/campaigns', { ...draft, link: 'javascript:alert(1)' })).status, 400);
+  assert.equal((await advertiser('/api/campaigns', { ...draft, link: 'https://user:password@example.test/offer' })).status, 400, 'embedded URL credentials are refused');
+  assert.equal((await advertiser('/api/campaigns', { ...draft, link: 'https://example.test/offer' })).status, 200, 'valid HTTPS sponsor links are accepted');
   campaignId = (await advertiser('/api/campaigns', draft)).body.id;
   assert.equal((await viewer('/api/views/start', { campaignId })).status, 409);
   assert.equal((await advertiser('/api/campaigns/status', { id: campaignId, action: 'submit' })).status, 200);
@@ -113,6 +117,9 @@ test('wallet: a real signature verifies once and cannot be taken over', async ()
   assert.equal((await viewer('/api/wallet/verify', { challengeId: second.challengeId, signature })).status, 409, 'replay');
   const third = (await ask(viewer2)).body;
   assert.equal((await viewer2('/api/wallet/verify', { challengeId: third.challengeId, signature: await wallet.signMessage({ message: third.message }) })).status, 409);
+  assert.equal((await viewer('/api/wallet/unlink', { address: wallet.address })).status, 200);
+  assert.equal((await db.query('SELECT 1 FROM wallets WHERE address=$1', [wallet.address.toLowerCase()])).rowCount, 0);
+  assert.equal((await db.query("SELECT 1 FROM audit_events WHERE actor_id=(SELECT id FROM users WHERE email=$1) AND action='wallet.unlink'", [viewer.email])).rowCount, 1);
 });
 
 test('login is rate limited and pages require sign-in', async () => {
@@ -214,4 +221,31 @@ test('two ads cannot be watched in the same seconds', async () => {
   // Once a full viewing time has passed since that reward, the second one counts.
   await db.query("UPDATE ad_views SET completed_at = completed_at - interval '1 minute' WHERE id = ANY($1) AND completed_at IS NOT NULL", [ids]);
   assert.equal((await watcher('/api/views/complete', { viewId: ids[both.findIndex((r) => r.status !== 200)] })).status, 200);
+});
+
+test('health endpoint reports test mode and live database readiness without caching', async () => {
+  const response = await fetch(BASE + '/api/health');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const body = await response.json();
+  assert.equal(body.mode, 'test');
+  assert.equal(body.database, true);
+  assert.equal(body.productionReady, false);
+  assert.equal(body.payouts, false);
+});
+
+test('wallet verification attempts are rate limited per account', async () => {
+  const limited = await account('walletlimited', 'viewer');
+  const invalid = { challengeId: '00000000-0000-4000-8000-000000000000', signature: '0x' };
+  for (let i = 0; i < 20; i++) {
+    assert.equal((await limited('/api/wallet/verify', invalid)).status, 409, 'attempt ' + (i + 1));
+  }
+  assert.equal((await limited('/api/wallet/verify', invalid)).status, 429);
+});
+
+test('malformed stored password hashes fail closed instead of causing a server error', async () => {
+  const malformed = await account('malformedhash', 'viewer');
+  await db.query("UPDATE users SET password_hash='not-a-valid-scrypt-hash' WHERE email=$1", [malformed.email]);
+  const response = await client()('/api/auth/login', { email: malformed.email, password: 'correct-horse-battery' });
+  assert.equal(response.status, 401);
 });
