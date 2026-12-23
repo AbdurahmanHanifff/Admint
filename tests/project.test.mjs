@@ -135,3 +135,12 @@ test('CI and Vercel install scripts use lockfile-driven installs', () => {
 test('production responses include HSTS', () => {
   assert.match(source('next.config.ts'), /Strict-Transport-Security/);
 });
+
+test('admin route denies anonymous and non-admin users before private queries', () => {
+  const page = source('app/admin/page.tsx');
+  assert.match(page, /await currentUser\(\)/);
+  assert.match(page, /if \(!user\) redirect\('\/login'\)/);
+  assert.match(page, /if \(user\.role !== 'admin'\) notFound\(\)/);
+  assert.ok(page.indexOf("if (!user) redirect('/login')") < page.indexOf('db().query'));
+  assert.ok(page.indexOf("if (user.role !== 'admin') notFound()") < page.indexOf('db().query'));
+});
