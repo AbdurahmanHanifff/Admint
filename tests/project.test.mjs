@@ -214,3 +214,16 @@ test('migration runner supports a separate owner connection and always releases 
   assert.match(migrate, /ROLLBACK/);
   assert.match(source('docs/DEPLOY.md'), /Do not configure this owner URL in the Vercel runtime/);
 });
+
+test('sign out always navigates after the server clears the cookie', () => {
+  const component = source('components/sign-out.tsx');
+  assert.match(component, /try \{[\s\S]*await send\('\/api\/auth\/logout'\)[\s\S]*finally \{[\s\S]*window\.location\.assign\('\/'\)/);
+  assert.match(component, /catch \{/);
+});
+
+test('wallet removal requires confirmation and exposes request failures', () => {
+  const component = source('components/unlink-wallet.tsx');
+  assert.match(component, /window\.confirm\(/);
+  assert.match(component, /disabled=\{busy\}/);
+  assert.match(component, /role="alert"/);
+});
