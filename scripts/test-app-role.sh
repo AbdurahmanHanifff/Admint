@@ -11,6 +11,7 @@ SQL
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/deploy/supabase_app_role.sql
 # Simulate a legacy role with broad UPDATE grants, then verify migration 007 safely tightens it.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE ON users, rate_limits, campaigns, ad_views, wallet_challenges, wallets, campaign_reports TO admint_app"
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE (created_at) ON users TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/007_column_level_update_grants.sql
 # Re-running the grants script must remain idempotent and preserve column-level rights.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/deploy/supabase_app_role.sql
