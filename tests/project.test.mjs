@@ -166,7 +166,8 @@ test('hosted database grants avoid unnecessary destructive permissions', () => {
   const grants = source('db/deploy/supabase_app_role.sql');
   const migration = source('db/migrations/005_app_role_least_privilege.sql');
   const roleTest = source('scripts/test-app-role.sh');
-  assert.match(grants, /GRANT SELECT, INSERT ON users TO admint_app/);
+  assert.match(grants, /GRANT INSERT ON users TO admint_app/);
+  assert.match(grants, /GRANT SELECT \(id, email, role, password_hash, closed_at\) ON users TO admint_app/);
   assert.match(grants, /GRANT SELECT, INSERT ON campaigns TO admint_app/);
   assert.match(grants, /GRANT SELECT, INSERT ON ad_views TO admint_app/);
   assert.match(grants, /GRANT SELECT, INSERT ON campaign_reports TO admint_app/);
@@ -437,4 +438,20 @@ test('last administrator closure and bootstrap guard are enforced and audited', 
   assert.match(script, /active administrator already exists/);
   assert.match(script, /admin\.claim/);
   assert.match(source('README.md'), /MIGRATION_DATABASE_URL=\"\$DATABASE_URL\" npm run make-admin/);
+});
+
+test('runtime user reads are column-scoped and exclude recovery hashes', () => {
+  const migration = source('db/migrations/009_column_level_user_select.sql');
+  const grants = source('db/deploy/supabase_app_role.sql');
+  const testScript = source('scripts/test-app-role.sh');
+  const health = source('app/api/health/route.ts');
+  for (const content of [migration, grants]) {
+    assert.match(content, /REVOKE SELECT ON public\.users FROM admint_app/);
+    assert.match(content, /REVOKE SELECT \(%I\) ON public\.users FROM admint_app/);
+    assert.match(content, /GRANT SELECT \(id, email, role, password_hash, closed_at\) ON users TO admint_app/);
+  }
+  assert.match(testScript, /GRANT SELECT \(recovery_hash, created_at\) ON users TO admint_app/);
+  assert.match(testScript, /has_column_privilege\('admint_app', 'users', 'recovery_hash', 'SELECT'\)/);
+  assert.match(health, /SELECT id FROM users LIMIT 1/);
+  assert.match(source('scripts/verify-project.mjs'), /db\/migrations\/009_column_level_user_select\.sql/);
 });
