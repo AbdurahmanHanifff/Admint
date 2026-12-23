@@ -4,16 +4,18 @@ import { db } from '../../../lib/db';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const database = await db().query('SELECT 1 FROM users LIMIT 1').then(
-    () => true,
-    (error: Error & { code?: string }) => {
-      console.error('health: database check failed', error.code, error.message);
-      return false;
-    },
-  );
+  let database = false;
+  try {
+    await db().query('SELECT 1 FROM users LIMIT 1');
+    database = true;
+  } catch (error) {
+    const detail = error as Error & { code?: string };
+    // Log only a stable error code/name; never expose connection details in logs or responses.
+    console.error('health: database check failed', detail.code ?? detail.name ?? 'unknown');
+  }
   return NextResponse.json(
     {
-      status: 'prototype',
+      status: database ? 'prototype' : 'unavailable',
       app: 'AdMint',
       mode: 'test',
       database,
@@ -23,6 +25,9 @@ export async function GET() {
       productionReady: false,
       readiness: 'not_ready',
     },
-    { headers: { 'Cache-Control': 'no-store' } },
+    {
+      status: database ? 200 : 503,
+      headers: { 'Cache-Control': 'no-store' },
+    },
   );
 }
