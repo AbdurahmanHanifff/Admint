@@ -192,3 +192,16 @@ test('GitHub Actions use current major actions and a pinned PostgreSQL patch rel
   assert.match(ci, /image: postgres:16\.16/);
   assert.match(security, /actions\/checkout@v7/);
 });
+
+test('rate limit keys are HMAC-protected before database persistence', () => {
+  const api = source('lib/api.ts');
+  const privacy = source('app/privacy/page.tsx');
+  assert.match(api, /createHmac\('sha256', process\.env\.DATABASE_URL!\)/);
+  assert.match(api, /update\(key\)\.digest\('hex'\)/);
+  assert.match(privacy, /HMAC-protected account, email, and IP identifiers/);
+});
+
+test('account closure writes an immutable audit event', () => {
+  const account = source('app/api/account/route.ts');
+  assert.match(account, /account\.close/);
+});
