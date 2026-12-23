@@ -13,12 +13,15 @@ export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // Counts down only while the tab is visible. The server enforces the minimum time separately.
+  // Keep one timer per active view instead of recreating an interval on every tick.
+  // The server independently enforces the minimum duration and never trusts this countdown.
   useEffect(() => {
-    if (!view || left <= 0) return;
-    const timer = setInterval(() => { if (!document.hidden) setLeft((n) => n - 1); }, 1000);
+    if (!view) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) setLeft((n) => Math.max(0, n - 1));
+    }, 1000);
     return () => clearInterval(timer);
-  }, [view, left]);
+  }, [view]);
 
   async function start(campaignId: string) {
     setStatus('');
