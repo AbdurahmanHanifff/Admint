@@ -172,7 +172,7 @@ test('hosted database grants avoid unnecessary destructive permissions', () => {
   assert.match(grants, /GRANT SELECT, INSERT, DELETE ON sessions/);
   assert.match(grants, /GRANT SELECT, INSERT ON point_ledger/);
   assert.match(grants, /GRANT SELECT, INSERT ON audit_events/);
-  assert.match(migration, /REVOKE DELETE ON public\.users, public\.campaigns, public\.ad_views, public\.campaign_reports/);
+  assert.match(migration, /REVOKE DELETE ON users, campaigns, ad_views, campaign_reports/);
   assert.match(migration, /rate_limits_window_start_idx/);
   assert.match(migration, /wallet_challenges_expiry_idx/);
   assert.match(roleTest, /has_table_privilege\('admint_app', 'point_ledger', 'UPDATE'\)/);
