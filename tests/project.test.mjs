@@ -33,3 +33,24 @@ test('local Node runtime matches the CI Node major version', () => {
 
 test('README states the app is test mode with no payouts', () => { const readme = source('README.md'); assert.match(readme,/test mode/i); assert.match(readme,/does not.*send cryptocurrency/i); });
 test('wallet UI signs messages only and never sends transactions', () => { const wallet = source('components/wallet-connect.tsx'); assert.match(wallet,/personal_sign/); assert.doesNotMatch(wallet,/eth_sendTransaction|eth_signTransaction|eth_signTypedData/); });
+
+test('password verification rejects malformed stored hashes safely', () => {
+  const auth = source('lib/auth.ts');
+  assert.match(auth, /!\/\^\[0-9a-f\]\{32\}\$\/i\.test\(salt/);
+  assert.match(auth, /!\/\^\[0-9a-f\]\{128\}\$\/i\.test\(hash/);
+});
+
+test('logout clears the browser cookie even if session revocation fails', () => {
+  const auth = source('lib/auth.ts');
+  assert.match(auth, /finally\s*\{\s*\/\/ Clear the browser cookie[\s\S]*?jar\.delete\(COOKIE\)/);
+});
+
+test('wallet verification and unlink operations are rate limited and unlink is audited', () => {
+  const verify = source('app/api/wallet/verify/route.ts');
+  const unlink = source('app/api/wallet/unlink/route.ts');
+  assert.match(verify, /rateLimit\(\`wallet-verify:\$\{user\.id\}\`, 20, 3600\)/);
+  assert.match(verify, /wallet-verify-ip:/);
+  assert.match(unlink, /rateLimit\(\`wallet-unlink:\$\{user\.id\}\`, 20, 3600\)/);
+  assert.match(unlink, /wallet\.unlink/);
+  assert.match(unlink, /isEvmAddress\(address\)/);
+});
