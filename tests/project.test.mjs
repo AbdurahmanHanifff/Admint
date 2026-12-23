@@ -237,9 +237,9 @@ test('every discovered API POST entry point uses the shared bounded, origin-chec
   assert.ok(routes.length > 0, 'API route inventory is not empty');
   for (const path of routes) {
     const code = source(path);
-    if (/export\\s+(?:async\\s+)?function\\s+POST|export\\s+const\\s+POST/.test(code)) {
-      assert.match(code, /import\\s+\\{[^}]*\\bpost\\b[^}]*\\}\\s+from/ , `${path} imports the shared post wrapper`);
-      assert.match(code, /export\\s+const\\s+POST\\s*=\\s*post\\(/, `${path} must route POST through bounded JSON and Origin checks`);
+    if (code.includes('export const POST') || code.includes('export async function POST')) {
+      assert.match(code, /import\s+\{[^}]*\bpost\b[^}]*\}\s+from/, `${path} imports the shared post wrapper`);
+      assert.ok(code.includes('export const POST = post('), `${path} routes POST through the shared wrapper`);
     }
   }
 });
