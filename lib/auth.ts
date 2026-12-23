@@ -103,7 +103,11 @@ export const currentUser = cache(async (): Promise<User | null> => {
 /** Shown once. Only its hash is stored. Replaces email-based password reset. */
 export async function issueRecoveryCode(userId: string, client: Pick<PoolClient, 'query'> = db()) {
   const code = randomBytes(15).toString('base64url');
-  await client.query('UPDATE users SET recovery_hash=$1 WHERE id=$2', [sha256(code), userId]);
+  const updated = await client.query<{ changed: boolean }>(
+    'SELECT public.set_user_recovery_hash($1, $2) AS changed',
+    [userId, sha256(code)],
+  );
+  if (!updated.rows[0]?.changed) throw new Error('Unable to issue a recovery code for this account.');
   return code;
 }
 export const hashCode = sha256;
