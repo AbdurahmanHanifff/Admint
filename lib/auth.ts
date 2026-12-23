@@ -39,15 +39,22 @@ async function removeExpired() {
   }
 }
 
-export async function startSession(userId: string, passwordHash?: string) {
+export async function createSessionToken(
+  userId: string,
+  passwordHash?: string,
+  client: Pick<PoolClient, 'query'> = db(),
+) {
   const token = randomBytes(32).toString('base64url');
-  const created = await db().query(
+  const created = await client.query(
     `INSERT INTO sessions (token_hash, user_id, expires_at)
      SELECT $1, id, now() + make_interval(secs => $3) FROM users
      WHERE id=$2 AND closed_at IS NULL AND ($4::text IS NULL OR password_hash=$4) FOR SHARE`,
     [sha256(token), userId, MAX_AGE, passwordHash ?? null],
   );
-  if (!created.rowCount) return false;
+  return created.rowCount ? token : null;
+}
+
+export async function setSessionCookie(token: string) {
   after(removeExpired);
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
@@ -56,6 +63,12 @@ export async function startSession(userId: string, passwordHash?: string) {
     path: '/',
     maxAge: MAX_AGE,
   });
+}
+
+export async function startSession(userId: string, passwordHash?: string) {
+  const token = await createSessionToken(userId, passwordHash);
+  if (!token) return false;
+  await setSessionCookie(token);
   return true;
 }
 
