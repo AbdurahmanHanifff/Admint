@@ -33,3 +33,12 @@ test('local Node runtime matches the CI Node major version', () => {
 
 test('README states the app is test mode with no payouts', () => { const readme = source('README.md'); assert.match(readme,/test mode/i); assert.match(readme,/does not.*send cryptocurrency/i); });
 test('wallet UI signs messages only and never sends transactions', () => { const wallet = source('components/wallet-connect.tsx'); assert.match(wallet,/personal_sign/); assert.doesNotMatch(wallet,/eth_sendTransaction|eth_signTransaction|eth_signTypedData/); });
+
+
+test('health endpoint turns database configuration failures into a safe 503', () => {
+  const route = source('app/api/health/route.ts');
+  assert.match(route,/try\s*{\s*await db\(\)\.query/);
+  assert.match(route,/status:\s*database\s*\?\s*200\s*:\s*503/);
+  assert.match(route,/Cache-Control': 'no-store'/);
+  assert.doesNotMatch(route,/detail\.message/);
+});
