@@ -15,7 +15,7 @@ https://admint-test.vercel.app (test mode, points have no value)
 ## Run locally
 Needs Node.js 20.9+ (22 recommended) and PostgreSQL 14+.
 ```bash
-npm install
+npm ci
 export DATABASE_URL=postgres://user:password@localhost:5432/admint
 npm run db:migrate
 npm run dev
