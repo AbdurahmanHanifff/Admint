@@ -1,4 +1,4 @@
-import { ApiError, clientIp, post, rateLimit, requireUser, uuid } from '../../../../lib/api';
+import { ApiError, clientIp, post, rateLimit, rateLimitKey, requireUser, uuid } from '../../../../lib/api';
 import { db } from '../../../../lib/db';
 import { DAILY_VIEW_CAP, EARN_PER_ADDRESS } from '../../../../lib/rules';
 
@@ -14,7 +14,7 @@ export const POST = post(async (body, request) => {
   // Say so before the viewer sits through an ad that cannot be rewarded.
   const ip = clientIp(request);
   if (ip !== 'local') {
-    const used = await db().query("SELECT 1 FROM rate_limits WHERE key=$1 AND hits >= $2 AND window_start > now() - interval '1 day'", [`earn-ip:${ip}`, EARN_PER_ADDRESS]);
+    const used = await db().query("SELECT 1 FROM rate_limits WHERE key=$1 AND hits >= $2 AND window_start > now() - interval '1 day'", [rateLimitKey(`earn-ip:${ip}`), EARN_PER_ADDRESS]);
     if (used.rowCount) throw new ApiError(429, 'This network has reached its daily reward limit.');
   }
   const today = "(now() AT TIME ZONE 'utc')::date";
