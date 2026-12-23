@@ -1,7 +1,7 @@
 # Deploying a test instance
 
 ## Environment variables
-- `DATABASE_URL`: the pooled connection string for a restricted role (see `db/deploy/supabase_app_role.sql`)
+- `DATABASE_URL`: the pooled connection string for the restricted `admint_app` runtime role (see `db/deploy/supabase_app_role.sql`)
 - `DATABASE_CA_FILE`: `certs/db-ca.crt` when using Supabase
 - `APP_ORIGIN`: the public https address
 - `ADMIN_SETUP_CODE`: 20+ random characters, used once on the Account page to create the first admin
@@ -18,4 +18,4 @@ curl -sfL https://codeload.github.com/OWNER/Admint/tar.gz/SHA|tar xz --strip-com
 Redeploy with the new commit SHA to update. With the GitHub integration installed, import the repository and set the Vercel project install command to `sh scripts/hosted-install.sh`. The default `npm install` is not sufficient: this script uses the committed lockfile and downloads the Supabase CA certificate to `certs/db-ca.crt`, which is intentionally excluded from Git. Keep `DATABASE_CA_FILE` set to that exact path and the Vercel Node.js setting on `22.x`.
 
 ## Database changes
-Run `npm run db:migrate` with an owner connection, then grant the app role access to any new table.
+Run migrations separately with a database-owner connection, for example `MIGRATION_DATABASE_URL='<owner connection>' npm run db:migrate`. Do not configure this owner URL in the Vercel runtime. Keep the hosted `DATABASE_URL` restricted to `admint_app`; extend `db/deploy/supabase_app_role.sql` and add an explicit migration for any new application table or permission.
