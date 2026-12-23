@@ -4,6 +4,24 @@ GRANT USAGE ON SCHEMA public TO admint_app;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
 -- Reset any previous broad grants before applying the documented application permissions.
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM admint_app;
+DO $
+DECLARE
+  column_grant record;
+BEGIN
+  FOR column_grant IN
+    SELECT c.relname, a.attname
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_attribute a ON a.attrelid = c.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = ANY (ARRAY['users','rate_limits','campaigns','ad_views','wallet_challenges','wallets','campaign_reports'])
+      AND a.attnum > 0
+      AND NOT a.attisdropped
+  LOOP
+    EXECUTE format('REVOKE UPDATE (%I) ON public.%I FROM admint_app', column_grant.attname, column_grant.relname);
+  END LOOP;
+END
+$;
 
 GRANT SELECT, INSERT ON users TO admint_app;
 GRANT UPDATE (email, password_hash, recovery_hash, role, closed_at) ON users TO admint_app;
