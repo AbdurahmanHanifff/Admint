@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 const pkg = JSON.parse(readFileSync('package.json','utf8'));
 const source = (path) => readFileSync(path,'utf8');
 test('critical route and wallet files exist', () => { for (const p of ['app/page.tsx','app/wallet/page.tsx','app/api/health/route.ts','components/wallet-connect.tsx','lib/wallet.ts']) assert.ok(existsSync(p),`${p} exists`); });
@@ -226,4 +226,20 @@ test('wallet removal requires confirmation and exposes request failures', () => 
   assert.match(component, /window\.confirm\(/);
   assert.match(component, /disabled=\{busy\}/);
   assert.match(component, /role="alert"/);
+});
+
+test('every discovered API POST entry point uses the shared bounded, origin-checked handler', () => {
+  const walk = (directory) => readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = `${directory}/${entry.name}`;
+    return entry.isDirectory() ? walk(path) : entry.name === 'route.ts' ? [path] : [];
+  });
+  const routes = walk('app/api');
+  assert.ok(routes.length > 0, 'API route inventory is not empty');
+  for (const path of routes) {
+    const code = source(path);
+    if (/export\\s+(?:async\\s+)?function\\s+POST|export\\s+const\\s+POST/.test(code)) {
+      assert.match(code, /import\\s+\\{[^}]*\\bpost\\b[^}]*\\}\\s+from/ , `${path} imports the shared post wrapper`);
+      assert.match(code, /export\\s+const\\s+POST\\s*=\\s*post\\(/, `${path} must route POST through bounded JSON and Origin checks`);
+    }
+  }
 });
