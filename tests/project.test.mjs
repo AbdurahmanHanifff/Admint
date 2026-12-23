@@ -323,3 +323,10 @@ test('hosted database role updates are limited to required columns', () => {
   assert.match(checks,/has_column_privilege\('admint_app', 'users', 'created_at', 'UPDATE'\)/);
   assert.match(checks,/has_column_privilege\('admint_app', 'campaigns', 'owner_id', 'UPDATE'\)/);
 });
+
+test('privacy notice accurately describes pseudonymized records retained after account closure', () => {
+  const privacy = source('app/privacy/page.tsx');
+  assert.match(privacy,/Pseudonymized point and audit records remain linked to the closed-account UUID/);
+  assert.match(privacy,/this is not full erasure of historical records/);
+  assert.match(source('app/api/account/route.ts'),/closed-\' \|\| id \|\| \'@invalid/);
+});
