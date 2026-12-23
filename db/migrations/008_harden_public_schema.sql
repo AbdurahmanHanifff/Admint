@@ -12,6 +12,7 @@ ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 DO $$
 DECLARE
   role_name text;
+  inherited_role record;
 BEGIN
   FOR role_name IN
     SELECT rolname FROM pg_roles
@@ -26,9 +27,17 @@ BEGIN
       EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM %I', role_name);
       EXECUTE format('ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM %I', role_name);
     ELSIF role_name = 'admint_app' THEN
-      -- Preserve its required table grants; remove only DDL/sequence/function capabilities.
+      -- Preserve its required table grants; remove DDL, sequence/function access and role escalation.
       EXECUTE 'REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM admint_app';
       EXECUTE 'REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM admint_app';
+      FOR inherited_role IN
+        SELECT parent.rolname
+        FROM pg_auth_members membership
+        JOIN pg_roles parent ON parent.oid = membership.roleid
+        WHERE membership.member = (SELECT oid FROM pg_roles WHERE rolname = 'admint_app')
+      LOOP
+        EXECUTE format('REVOKE %I FROM admint_app', inherited_role.rolname);
+      END LOOP;
       EXECUTE 'ALTER ROLE admint_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT';
     END IF;
   END LOOP;
