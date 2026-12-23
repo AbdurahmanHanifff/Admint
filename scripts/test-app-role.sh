@@ -22,7 +22,7 @@ psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/deploy/supabase_app_role.sql
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
 DO $$
 BEGIN
-  IF (SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls OR rolinherit FROM pg_roles WHERE rolname='admint_app') THEN
+  IF (SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls OR rolinherit OR NOT rolcanlogin FROM pg_roles WHERE rolname='admint_app') THEN
     RAISE EXCEPTION 'admint_app must be non-privileged, NOINHERIT and unable to bypass row-level security';
   END IF;
   IF has_schema_privilege('admint_app', 'public', 'CREATE')
