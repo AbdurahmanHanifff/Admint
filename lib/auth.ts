@@ -20,9 +20,11 @@ export async function hashPassword(password: string) {
 
 export async function checkPassword(password: string, stored: string) {
   const [salt, hash] = stored.split(':');
-  const expected = Buffer.from(hash ?? '', 'hex');
+  // Fail closed on malformed/legacy database values instead of deriving with an attacker-controlled salt.
+  if (!/^[0-9a-f]{32}$/i.test(salt ?? '') || !/^[0-9a-f]{128}$/i.test(hash ?? '')) return false;
+  const expected = Buffer.from(hash, 'hex');
   const actual = await derive(password, Buffer.from(salt, 'hex'));
-  return expected.length === actual.length && timingSafeEqual(actual, expected);
+  return timingSafeEqual(actual, expected);
 }
 
 async function removeExpired() {
@@ -51,8 +53,12 @@ export async function startSession(userId: string) {
 export async function endSession() {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
-  if (token) await db().query('DELETE FROM sessions WHERE token_hash=$1', [sha256(token)]);
-  jar.delete(COOKIE);
+  try {
+    if (token) await db().query('DELETE FROM sessions WHERE token_hash=$1', [sha256(token)]);
+  } finally {
+    // Clear the browser cookie even when database revocation fails.
+    jar.delete(COOKIE);
+  }
 }
 
 // Cached per request: the header and the page both ask.
