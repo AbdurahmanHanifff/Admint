@@ -20,7 +20,7 @@ export DATABASE_URL=postgres://user:password@localhost:5432/admint
 npm run db:migrate
 npm run dev
 ```
-Open http://localhost:3000. To make an admin, sign up, then run `npm run make-admin -- you@example.com`.
+Open http://localhost:3000. To create the first administrator, sign up, then use the owner connection (never the hosted app-role URL): `MIGRATION_DATABASE_URL="$DATABASE_URL" npm run make-admin -- you@example.com`. The script is single-admin-only and writes an audit event.
 
 ## Deploying a test instance
 Set the restricted `admint_app` `DATABASE_URL` and `APP_ORIGIN` on the host. Run migrations separately with a database-owner connection (`MIGRATION_DATABASE_URL=... npm run db:migrate`); never store the owner connection in the hosted app's runtime environment. Use TLS to the database.
