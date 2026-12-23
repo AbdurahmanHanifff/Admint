@@ -20,11 +20,19 @@ export async function rateLimit(key: string, limit: number, windowSeconds: numbe
   if (result.rows[0].hits > limit) throw new ApiError(429, 'Too many attempts. Try again later.');
 }
 
-/** Rejects cross-site writes: the browser's Origin must match the host being called. */
+/** Rejects cross-site writes unless the complete origin (scheme, host and port) matches. */
 function checkOrigin(request: Request) {
   const origin = request.headers.get('origin');
-  const expected = process.env.APP_ORIGIN ? new URL(process.env.APP_ORIGIN).host : request.headers.get('host');
-  if (!origin || !URL.canParse(origin) || new URL(origin).host !== expected) throw new ApiError(403, 'Cross-origin request refused.');
+  if (!origin || !URL.canParse(origin)) throw new ApiError(403, 'Cross-origin request refused.');
+  let expectedOrigin: string;
+  try {
+    expectedOrigin = process.env.APP_ORIGIN
+      ? new URL(process.env.APP_ORIGIN).origin
+      : new URL(request.url).origin;
+  } catch {
+    throw new ApiError(403, 'Cross-origin request refused.');
+  }
+  if (new URL(origin).origin !== expectedOrigin) throw new ApiError(403, 'Cross-origin request refused.');
 }
 
 type Body = Record<string, unknown>;
