@@ -10,10 +10,14 @@ export class ApiError extends Error {
   }
 }
 
+export function rateLimitKey(key: string) {
+  return createHmac('sha256', process.env.DATABASE_URL!).update(key).digest('hex');
+}
+
 export async function rateLimit(key: string, limit: number, windowSeconds: number, client: Pick<PoolClient, 'query'> = db()) {
   // Pseudonymize account, email, and IP-based identifiers before persisting counters.
   // DATABASE_URL is a server-only secret; rotating it also rotates these short-lived identifiers.
-  const keyDigest = createHmac('sha256', process.env.DATABASE_URL!).update(key).digest('hex');
+  const keyDigest = rateLimitKey(key);
   const result = await client.query<{ hits: number }>(
     `INSERT INTO rate_limits AS r VALUES ($1, 1, now())
      ON CONFLICT (key) DO UPDATE SET
