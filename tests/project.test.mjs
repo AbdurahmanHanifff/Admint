@@ -392,3 +392,28 @@ test('runtime database role is non-inheriting, non-bypass and login-enabled', ()
   assert.match(testScript, /pg_auth_members/);
   assert.match(testScript, /has_schema_privilege\('anon', 'public', 'CREATE'\)/);
 });
+
+test('signup creates the account, recovery code and initial session atomically', () => {
+  const auth = source('lib/auth.ts');
+  const signup = source('app/api/auth/signup/route.ts');
+  assert.match(auth, /export async function createSessionToken/);
+  assert.match(auth, /export async function setSessionCookie/);
+  assert.match(signup, /await transaction\(async \(client\)/);
+  assert.match(signup, /issueRecoveryCode\(userId, client\)/);
+  assert.match(signup, /createSessionToken\(userId, passwordHash, client\)/);
+  assert.match(signup, /await setSessionCookie\(created\.sessionToken\)/);
+  assert.doesNotMatch(signup, /startSession/);
+});
+
+test('login rejects excessive password length without truncation', () => {
+  const login = source('app/api/auth/login/route.ts');
+  assert.match(login, /body\.password\.length <= 200 \? body\.password : ''/);
+  assert.doesNotMatch(login, /body\.password\.slice\(0, 200\)/);
+});
+
+test('viewer countdown keeps one timer per active ad view', () => {
+  const viewer = source('components/ad-viewer.tsx');
+  assert.match(viewer, /setInterval\(\(\) => \{/);
+  assert.match(viewer, /Math\.max\(0, n - 1\)/);
+  assert.match(viewer, /\}, \[view\]\);/);
+});
