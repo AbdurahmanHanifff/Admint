@@ -71,6 +71,8 @@ test('accounts: admin cannot be self-assigned, cross-origin writes are refused',
 test('campaign review: only an admin approves', async () => {
   assert.equal((await viewer('/api/campaigns', draft)).status, 403);
   assert.equal((await advertiser('/api/campaigns', { ...draft, link: 'javascript:alert(1)' })).status, 400);
+  assert.equal((await advertiser('/api/campaigns', { ...draft, link: 'https://user:password@example.test/offer' })).status, 400, 'embedded URL credentials are refused');
+  assert.equal((await advertiser('/api/campaigns', { ...draft, link: 'https://example.test/offer' })).status, 200, 'valid HTTPS sponsor links are accepted');
   campaignId = (await advertiser('/api/campaigns', draft)).body.id;
   assert.equal((await viewer('/api/views/start', { campaignId })).status, 409);
   assert.equal((await advertiser('/api/campaigns/status', { id: campaignId, action: 'submit' })).status, 200);
