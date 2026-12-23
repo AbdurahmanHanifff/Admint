@@ -205,3 +205,12 @@ test('account closure writes an immutable audit event', () => {
   const account = source('app/api/account/route.ts');
   assert.match(account, /account\.close/);
 });
+
+test('migration runner supports a separate owner connection and always releases its lock', () => {
+  const migrate = source('scripts/migrate.mjs');
+  assert.match(migrate, /MIGRATION_DATABASE_URL \?\? process\.env\.DATABASE_URL/);
+  assert.match(migrate, /SELECT pg_advisory_unlock\(727001\)/);
+  assert.match(migrate, /await db\.end\(\)\.catch/);
+  assert.match(migrate, /ROLLBACK/);
+  assert.match(source('docs/DEPLOY.md'), /Do not configure this owner URL in the Vercel runtime/);
+});
