@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   let database = false;
   try {
-    await db().query('SELECT 1 FROM users LIMIT 1');
+    await db().query('SELECT id FROM users LIMIT 1');
     database = true;
   } catch (error) {
     const detail = error as Error & { code?: string };
