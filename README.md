@@ -13,7 +13,7 @@ AdMint is an advertiser-funded rewards marketplace built with Next.js, TypeScrip
 https://admint-test.vercel.app (test mode, points have no value)
 
 ## Run locally
-Needs Node.js 20.9+ (22 recommended) and PostgreSQL 14+.
+Needs Node.js 22.x and PostgreSQL 14+.
 ```bash
 npm ci
 export DATABASE_URL=postgres://user:password@localhost:5432/admint
