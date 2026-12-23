@@ -67,6 +67,7 @@ test('accounts: admin cannot be self-assigned, cross-origin writes are refused',
   assert.equal((await viewer('/api/auth/logout', {}, 'https://evil.example')).status, 403);
   assert.equal((await client()('/api/auth/login', { email: viewer.email, password: 'wrong-password' })).status, 401);
   assert.equal((await client()('/api/auth/login', { email: viewer.email, password: 'correct-horse-battery' })).status, 200);
+  assert.equal((await client()('/api/auth/login', { email: viewer.email, password: 'correct-horse-battery' + 'x'.repeat(201) })).status, 401, 'overlong password input is rejected rather than truncated');
 });
 
 test('campaign review: only an admin approves', async () => {
