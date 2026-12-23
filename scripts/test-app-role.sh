@@ -9,18 +9,38 @@ DO \$\$ BEGIN
 END \$\$;
 SQL
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/deploy/supabase_app_role.sql
+# Schema hardening must preserve the active runtime's narrowly scoped table access.
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/008_harden_public_schema.sql
 # Simulate a legacy role with broad UPDATE grants, then verify migration 007 safely tightens it.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE ON users, rate_limits, campaigns, ad_views, wallet_challenges, wallets, campaign_reports TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE (created_at) ON users TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/007_column_level_update_grants.sql
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/008_harden_public_schema.sql
 # Re-running the grants script must remain idempotent and preserve column-level rights.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/deploy/supabase_app_role.sql
 
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
 DO $$
 BEGIN
-  IF (SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls FROM pg_roles WHERE rolname='admint_app') THEN
-    RAISE EXCEPTION 'admint_app must not be a superuser, role creator, database creator, or RLS bypass role';
+  IF (SELECT rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls OR rolinherit FROM pg_roles WHERE rolname='admint_app') THEN
+    RAISE EXCEPTION 'admint_app must be non-privileged, NOINHERIT and unable to bypass row-level security';
+  END IF;
+  IF has_schema_privilege('admint_app', 'public', 'CREATE')
+     OR has_schema_privilege('anon', 'public', 'CREATE')
+     OR has_schema_privilege('authenticated', 'public', 'CREATE') THEN
+    RAISE EXCEPTION 'runtime and browser roles must not be able to create public-schema objects';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_auth_members
+    WHERE member = (SELECT oid FROM pg_roles WHERE rolname='admint_app')
+  ) THEN
+    RAISE EXCEPTION 'admint_app must not inherit privileges through role membership';
+  END IF;
+  IF has_table_privilege('anon', 'users', 'SELECT')
+     OR has_table_privilege('authenticated', 'users', 'SELECT')
+     OR has_table_privilege('anon', 'campaigns', 'SELECT')
+     OR has_table_privilege('authenticated', 'campaigns', 'SELECT') THEN
+    RAISE EXCEPTION 'browser-facing Supabase roles must not access application tables directly';
   END IF;
   IF has_table_privilege('admint_app', 'users', 'DELETE')
      OR has_table_privilege('admint_app', 'campaigns', 'DELETE')
