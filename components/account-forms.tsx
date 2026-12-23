@@ -23,7 +23,7 @@ export default function AccountForms({ canClaimAdmin, canCloseAccount }: { canCl
     setBusy(false);
   }
   const note = (action: string) => <p className="code" role="status">{status.action === action ? status.text : ''}</p>;
-  const current = <label>Current password<input name="current" type="password" required autoComplete="current-password" /></label>;
+  const current = <label>Current password<input name="current" type="password" required maxLength={200} autoComplete="current-password" /></label>;
   return (
     <>
       <section className="panel">
