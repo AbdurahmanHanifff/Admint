@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { connectionConfig } from '../lib/db-config.mjs';
 
 const email = process.argv[2]?.trim().toLowerCase();
 const connectionString = process.env.MIGRATION_DATABASE_URL;
@@ -6,7 +7,7 @@ if (!email || !connectionString) {
   throw new Error('Usage: MIGRATION_DATABASE_URL=<owner connection> npm run make-admin -- you@example.com');
 }
 
-const db = new pg.Client({ connectionString });
+const db = new pg.Client(connectionConfig(process.env, 'MIGRATION_DATABASE_URL'));
 await db.connect();
 try {
   await db.query('BEGIN');

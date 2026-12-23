@@ -1,10 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import pg from 'pg';
+import { connectionConfig } from '../lib/db-config.mjs';
 
 const connectionString = process.env.MIGRATION_DATABASE_URL;
 if (!connectionString) throw new Error('MIGRATION_DATABASE_URL is required; migrations must use the database-owner connection.');
 
-const db = new pg.Client({ connectionString });
+const db = new pg.Client(connectionConfig(process.env, 'MIGRATION_DATABASE_URL'));
 await db.connect();
 let locked = false;
 try {

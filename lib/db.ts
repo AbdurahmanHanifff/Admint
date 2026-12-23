@@ -1,24 +1,18 @@
-import { readFileSync } from 'node:fs';
 import { Pool, type PoolClient } from 'pg';
-
-/** Extra certificate authority for database TLS, as PEM text or a file path. */
-function certificate() {
-  if (process.env.DATABASE_CA) return process.env.DATABASE_CA;
-  return process.env.DATABASE_CA_FILE ? readFileSync(process.env.DATABASE_CA_FILE, 'utf8') : undefined;
-}
+import { connectionConfig } from './db-config.mjs';
 
 const globalForDb = globalThis as unknown as { admintPool?: Pool };
 
 export function db(): Pool {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
   if (!globalForDb.admintPool) {
-    const ca = certificate();
     const pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      ...connectionConfig(),
       max: 5,
       connectionTimeoutMillis: 10_000,
       idleTimeoutMillis: 30_000,
-      ssl: ca ? { ca } : undefined,
+      // A stuck query must not hold one of the few connections forever.
+      query_timeout: 15_000,
     });
     // A dropped idle connection must not crash the server.
     pool.on('error', (error: Error & { code?: string }) => console.error('database connection error', error.code ?? error.name ?? 'unknown'));

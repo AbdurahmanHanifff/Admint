@@ -6,6 +6,8 @@ import { DAILY_VIEW_CAP } from '../../lib/rules';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'Earn' };
+
 export default async function Earn() {
   const user = await currentUser();
   if (!user) redirect('/login');
@@ -29,7 +31,7 @@ export default async function Earn() {
     <>
       <section className="panel">
         <span className="pill">Not money · Not redeemable</span>
-        <p className="stat">{balance.rows[0].total} test points</p>
+        <h1 className="stat">{balance.rows[0].total} test points</h1>
         <p className="muted">Up to {DAILY_VIEW_CAP} views a day, once per campaign.</p>
       </section>
       <AdViewer campaigns={available.rows} />

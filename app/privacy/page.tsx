@@ -1,3 +1,5 @@
+export const metadata = { title: 'Privacy' };
+
 export default function Privacy() {
   return (
     <section className="panel">

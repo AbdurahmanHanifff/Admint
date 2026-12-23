@@ -1,5 +1,6 @@
 'use client';
 import { useState, type FormEvent } from 'react';
+import RecoveryCode from '../../components/recovery-code';
 import { send } from '../../lib/client';
 
 export default function Recover() {
@@ -22,7 +23,7 @@ export default function Recover() {
       <section className="panel narrow">
         <h1>Password reset</h1>
         <p>Your old code no longer works. Save this new one.</p>
-        <p className="code">{code}</p>
+        <RecoveryCode code={code} />
         <a className="button" href="/">Continue</a>
       </section>
     );

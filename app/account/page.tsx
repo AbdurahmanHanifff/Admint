@@ -5,6 +5,8 @@ import { db } from '../../lib/db';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'Account' };
+
 export default async function Account() {
   const user = await currentUser();
   if (!user) redirect('/login');

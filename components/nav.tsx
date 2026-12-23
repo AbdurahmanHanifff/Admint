@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { currentUser } from '../lib/auth';
+import NavLink from './nav-link';
 import SignOut from './sign-out';
 
 export default async function Nav() {
@@ -7,11 +8,11 @@ export default async function Nav() {
   return (
     <header className="nav">
       <Link className="brand" href="/">AdMint</Link>
-      <nav>
-        {user?.role === 'viewer' && <Link href="/earn">Earn</Link>}
-        {user?.role === 'advertiser' && <Link href="/advertise">My campaigns</Link>}
-        {user?.role === 'admin' && <Link href="/admin">Review queue</Link>}
-        {user ? <><Link href="/wallet">Wallet</Link><Link href="/account">Account</Link><SignOut /></> : <Link href="/login">Sign in</Link>}
+      <nav aria-label="Main">
+        {user?.role === 'viewer' && <NavLink href="/earn">Earn</NavLink>}
+        {user?.role === 'advertiser' && <NavLink href="/advertise">My campaigns</NavLink>}
+        {user?.role === 'admin' && <NavLink href="/admin">Review queue</NavLink>}
+        {user ? <><NavLink href="/wallet">Wallet</NavLink><NavLink href="/account">Account</NavLink><SignOut /></> : <NavLink href="/login">Sign in</NavLink>}
       </nav>
     </header>
   );

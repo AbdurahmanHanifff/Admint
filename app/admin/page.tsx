@@ -5,6 +5,8 @@ import { db } from '../../lib/db';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'Review queue' };
+
 export default async function Admin() {
   const user = await currentUser();
   if (!user) redirect('/login');
@@ -31,7 +33,7 @@ export default async function Admin() {
         <article key={c.id} className="item">
           <b>{c.name}</b> · {c.email}
           <p className="ad">{c.message}</p>
-          <p className="muted">{c.link ?? 'No link'} · {c.duration_seconds}s · {c.reward_points} points · {c.view_limit} views</p>
+          <p className="muted">{c.link ? <a href={c.link} target="_blank" rel="noopener noreferrer">{c.link}</a> : 'No link'} · {c.duration_seconds}s · {c.reward_points} points · {c.view_limit} views</p>
           <CampaignActions id={c.id} name={c.name} revision={c.revision} actions={['approve', 'reject']} />
         </article>
       ))}

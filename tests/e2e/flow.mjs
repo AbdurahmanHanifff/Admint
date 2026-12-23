@@ -328,3 +328,13 @@ test('signup takes real email addresses and the wallet message has real line bre
   assert.equal(message.split('\n').length, 9);
   assert.ok(!message.includes('\\n'));
 });
+
+test('signed-in people are sent from the sign-in page to their own area', async () => {
+  await db.query('DELETE FROM rate_limits');
+  for (const [role, home] of [['viewer', '/earn'], ['advertiser', '/advertise']]) {
+    const person = await account(`home-${role}`, role);
+    assert.equal((await person('/login')).status, 307);
+    assert.ok((await person('/')).body.includes(`href="${home}"`));
+  }
+  assert.equal((await client()('/login')).status, 200);
+});

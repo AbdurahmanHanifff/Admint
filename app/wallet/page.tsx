@@ -7,6 +7,8 @@ import { shortenAddress } from '../../lib/wallet';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'Wallet' };
+
 export default async function Wallet() {
   const user = await currentUser();
   if (!user) redirect('/login');

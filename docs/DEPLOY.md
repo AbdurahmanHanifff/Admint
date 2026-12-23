@@ -7,6 +7,8 @@
 
 Copy the pooler host exactly from the Supabase dashboard (Connect button). The `aws-N` prefix differs between projects, and a wrong one fails with `tenant/user not found`.
 
+Remote databases use verified TLS unless the URL sets `sslmode`. For a private network without TLS, add `?sslmode=disable`.
+
 ## Vercel without the GitHub integration
 Deploy one `package.json` (listing `next`, `react`, `react-dom`) with this install command, pinning a commit:
 
