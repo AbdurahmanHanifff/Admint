@@ -37,6 +37,32 @@ BEGIN
      OR has_table_privilege('admint_app', 'audit_events', 'DELETE') THEN
     RAISE EXCEPTION 'append-only tables must remain immutable to the app role';
   END IF;
+  IF has_table_privilege('admint_app', 'users', 'UPDATE')
+     OR has_table_privilege('admint_app', 'rate_limits', 'UPDATE')
+     OR has_table_privilege('admint_app', 'campaigns', 'UPDATE')
+     OR has_table_privilege('admint_app', 'ad_views', 'UPDATE')
+     OR has_table_privilege('admint_app', 'wallet_challenges', 'UPDATE')
+     OR has_table_privilege('admint_app', 'wallets', 'UPDATE')
+     OR has_table_privilege('admint_app', 'campaign_reports', 'UPDATE') THEN
+    RAISE EXCEPTION 'application updates must be granted at column scope, not whole-table scope';
+  END IF;
+  IF NOT has_column_privilege('admint_app', 'users', 'password_hash', 'UPDATE')
+     OR NOT has_column_privilege('admint_app', 'users', 'role', 'UPDATE')
+     OR NOT has_column_privilege('admint_app', 'campaigns', 'status', 'UPDATE')
+     OR NOT has_column_privilege('admint_app', 'campaigns', 'views_used', 'UPDATE')
+     OR NOT has_column_privilege('admint_app', 'ad_views', 'completed_at', 'UPDATE')
+     OR NOT has_column_privilege('admint_app', 'wallet_challenges', 'consumed_at', 'UPDATE')
+     OR NOT has_column_privilege('admint_app', 'wallets', 'verified_at', 'UPDATE')
+     OR NOT has_column_privilege('admint_app', 'campaign_reports', 'reason', 'UPDATE')
+     OR has_column_privilege('admint_app', 'users', 'created_at', 'UPDATE')
+     OR has_column_privilege('admint_app', 'campaigns', 'owner_id', 'UPDATE')
+     OR has_column_privilege('admint_app', 'ad_views', 'campaign_id', 'UPDATE')
+     OR has_column_privilege('admint_app', 'wallets', 'address', 'UPDATE')
+     OR has_column_privilege('admint_app', 'wallet_challenges', 'message', 'UPDATE')
+     OR has_column_privilege('admint_app', 'rate_limits', 'key', 'UPDATE')
+     OR has_column_privilege('admint_app', 'campaign_reports', 'user_id', 'UPDATE') THEN
+    RAISE EXCEPTION 'app role column-level update grants are missing or too broad';
+  END IF;
 END
 $$;
 SQL
