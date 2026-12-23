@@ -35,6 +35,9 @@ psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/009_column_level_use
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT INSERT ON users, sessions, rate_limits, campaigns, ad_views, point_ledger, wallet_challenges, wallets, audit_events, campaign_reports TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT INSERT (created_at) ON users TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/010_column_level_insert_and_admin_guard.sql
+# Simulate old direct credential UPDATE privileges; migration 011 must revoke them and grant scoped functions.
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE (email, password_hash, recovery_hash, closed_at) ON users TO admint_app"
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/011_secure_credential_mutations.sql
 # Verify that objects created after migration 008 do not regain browser/PUBLIC default ACLs.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE public.admint_default_acl_test (id integer);
@@ -139,6 +142,18 @@ BEGIN
      OR NOT has_column_privilege('admint_app', 'users', 'closed_at', 'SELECT') THEN
     RAISE EXCEPTION 'app role user reads must be restricted to the required column allowlist';
   END IF;
+  IF NOT has_function_privilege('admint_app', 'public.set_user_recovery_hash(uuid,text)', 'EXECUTE')
+     OR NOT has_function_privilege('admint_app', 'public.set_user_password_if_current(uuid,text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('admint_app', 'public.consume_user_recovery_code(text,text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('admint_app', 'public.close_user_account(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'app role is missing scoped credential-management function privileges';
+  END IF;
+  IF has_function_privilege('anon', 'public.set_user_recovery_hash(uuid,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.set_user_recovery_hash(uuid,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.close_user_account(uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.close_user_account(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'browser-facing roles must not execute privileged account functions';
+  END IF;
   IF has_table_privilege('admint_app', 'users', 'DELETE')
      OR has_table_privilege('admint_app', 'campaigns', 'DELETE')
      OR has_table_privilege('admint_app', 'ad_views', 'DELETE')
@@ -167,7 +182,10 @@ BEGIN
      OR has_table_privilege('admint_app', 'campaign_reports', 'UPDATE') THEN
     RAISE EXCEPTION 'application updates must be granted at column scope, not whole-table scope';
   END IF;
-  IF NOT has_column_privilege('admint_app', 'users', 'password_hash', 'UPDATE')
+  IF has_column_privilege('admint_app', 'users', 'password_hash', 'UPDATE')
+     OR has_column_privilege('admint_app', 'users', 'recovery_hash', 'UPDATE')
+     OR has_column_privilege('admint_app', 'users', 'email', 'UPDATE')
+     OR has_column_privilege('admint_app', 'users', 'closed_at', 'UPDATE')
      OR NOT has_column_privilege('admint_app', 'users', 'role', 'UPDATE')
      OR NOT has_column_privilege('admint_app', 'campaigns', 'status', 'UPDATE')
      OR NOT has_column_privilege('admint_app', 'campaigns', 'views_used', 'UPDATE')
