@@ -15,7 +15,7 @@ Deploy one `package.json` (listing `next`, `react`, `react-dom`) with this insta
 curl -sfL https://codeload.github.com/OWNER/Admint/tar.gz/SHA|tar xz --strip-components=1&&sh scripts/hosted-install.sh
 ```
 
-Redeploy with the new commit SHA to update. With the GitHub integration installed, import the repository and set the install command to `sh scripts/hosted-install.sh`.
+Redeploy with the new commit SHA to update. With the GitHub integration installed, import the repository and set the Vercel project install command to `sh scripts/hosted-install.sh`. The default `npm install` is not sufficient: this script uses the committed lockfile and downloads the Supabase CA certificate to `certs/db-ca.crt`, which is intentionally excluded from Git. Keep `DATABASE_CA_FILE` set to that exact path and the Vercel Node.js setting on `22.x`.
 
 ## Database changes
 Run `npm run db:migrate` with an owner connection, then grant the app role access to any new table.
