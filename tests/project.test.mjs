@@ -255,7 +255,7 @@ test('campaign moderation uses revisions and caps pending review queue', () => {
   assert.ok(admin.includes('coalesce(c.submitted_at, c.created_at)'));
   assert.ok(source('components/campaign-actions.tsx').includes('revision'));
   assert.ok(rules.includes('PENDING_REVIEW_CAP = 5'));
-  const migration = source('db/migrations/006_review_revision.sql');
+  const migration = source('db/migrations/006_review_revision.sql','db/migrations/007_column_level_update_grants.sql');
   assert.ok(migration.includes('ADD COLUMN revision integer'));
   assert.ok(migration.includes('campaigns_review_queue_idx'));
   assert.ok(migration.includes('campaigns_pending_owner_idx'));
@@ -296,4 +296,23 @@ test('password changes and recovery rotate the single-use recovery code in their
   assert.match(recovery, /issueRecoveryCode\(user\.id, client\)/);
   assert.match(recovery, /DELETE FROM sessions WHERE user_id=\$1/);
   assert.match(account, /account\.close/);
+});
+
+test('hosted database role updates are limited to required columns', () => {
+  const grants = source('db/deploy/supabase_app_role.sql');
+  const migration = source('db/migrations/007_column_level_update_grants.sql');
+  const checks = source('scripts/test-app-role.sh');
+  for (const text of [grants, migration]) {
+    assert.match(text,/REVOKE UPDATE ON users, rate_limits, campaigns, ad_views, wallet_challenges, wallets, campaign_reports FROM admint_app/);
+    assert.match(text,/GRANT UPDATE \(email, password_hash, recovery_hash, role, closed_at\) ON users TO admint_app/);
+    assert.match(text,/GRANT UPDATE \(hits, window_start\) ON rate_limits TO admint_app/);
+    assert.match(text,/GRANT UPDATE \(started_at, completed_at\) ON ad_views TO admint_app/);
+    assert.match(text,/GRANT UPDATE \(consumed_at\) ON wallet_challenges TO admint_app/);
+    assert.match(text,/GRANT UPDATE \(chain_id, verified_at\) ON wallets TO admint_app/);
+    assert.match(text,/GRANT UPDATE \(reason\) ON campaign_reports TO admint_app/);
+    assert.doesNotMatch(text,/GRANT SELECT, INSERT, UPDATE ON users TO admint_app/);
+    assert.doesNotMatch(text,/GRANT SELECT, INSERT, UPDATE ON campaigns TO admint_app/);
+  }
+  assert.match(checks,/has_column_privilege\('admint_app', 'users', 'created_at', 'UPDATE'\)/);
+  assert.match(checks,/has_column_privilege\('admint_app', 'campaigns', 'owner_id', 'UPDATE'\)/);
 });
