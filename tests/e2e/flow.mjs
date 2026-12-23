@@ -2,14 +2,13 @@
 import test, { after, before } from 'node:test';
 import { createHmac } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import pg from 'pg';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
 const PORT = 3123;
 const BASE = `http://localhost:${PORT}`;
 const run = Date.now();
-const SETUP = 'test-setup-code-0123456789';
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 let server;
 
@@ -17,7 +16,7 @@ before(async () => {
   await db.connect();
   await db.query('DELETE FROM rate_limits');
   server = spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], {
-    env: { ...process.env, DATABASE_URL: process.env.APP_DATABASE_URL ?? process.env.DATABASE_URL, ADMIN_SETUP_CODE: SETUP, APP_ORIGIN: BASE },
+    env: { ...process.env, DATABASE_URL: process.env.APP_DATABASE_URL ?? process.env.DATABASE_URL, APP_ORIGIN: BASE },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   for (let i = 0; i < 100; i++) {
@@ -63,7 +62,12 @@ test('accounts: admin cannot be self-assigned, cross-origin writes are refused',
   viewer = await account('viewer', 'viewer');
   viewer2 = await account('viewer2', 'viewer');
   assert.equal((await db.query('SELECT role FROM users WHERE email=$1', [admin.email])).rows[0].role, 'viewer');
-  assert.equal((await admin('/api/account', { action: 'admin', current: 'correct-horse-battery', code: SETUP })).status, 200, 'first-admin setup promotes an existing account');
+  assert.equal((await admin('/api/account', { action: 'admin', current: 'correct-horse-battery', code: 'disabled-in-runtime' })).status, 400, 'the application runtime cannot provision administrators');
+  const promoted = spawnSync(process.execPath, ['scripts/make-admin.mjs', admin.email], {
+    env: { ...process.env, MIGRATION_DATABASE_URL: process.env.DATABASE_URL },
+    encoding: 'utf8',
+  });
+  assert.equal(promoted.status, 0, `owner-only first-admin script failed:\n${promoted.stdout}\n${promoted.stderr}`);
   assert.equal((await db.query('SELECT role FROM users WHERE email=$1', [admin.email])).rows[0].role, 'admin');
   assert.equal((await admin('/api/account', { action: 'close', current: 'correct-horse-battery' })).status, 409, 'the last active administrator cannot close their account');
   assert.equal((await viewer('/api/auth/logout', {}, 'https://evil.example')).status, 403);
