@@ -33,16 +33,11 @@ export const POST = post(async (body) => {
     const secret = process.env.ADMIN_SETUP_CODE ?? '';
     const given = text(body, 'code', 100);
     if (secret.length < 20 || !timingSafeEqual(Buffer.from(hashCode(given)), Buffer.from(hashCode(secret)))) throw new ApiError(403, 'That code is not valid.');
-    await transaction(async (client) => {
-      await client.query('SELECT pg_advisory_xact_lock(727002)');
-      if ((await client.query("SELECT 1 FROM users WHERE role='admin' AND closed_at IS NULL")).rowCount) throw new ApiError(409, 'An admin already exists.');
-      const promoted = await client.query(
-        "UPDATE users SET role='admin' WHERE id=$1 AND closed_at IS NULL RETURNING id",
-        [user.id],
-      );
-      if (!promoted.rowCount) throw new ApiError(409, 'This account is no longer eligible for administrator setup.');
-      await client.query("INSERT INTO audit_events (actor_id, action) VALUES ($1,'admin.claim')", [user.id]);
-    });
+    const claimed = await transaction(async (client) => client.query<{ claimed: boolean }>(
+      'SELECT public.claim_first_admin($1) AS claimed',
+      [user.id],
+    ));
+    if (!claimed.rows[0]?.claimed) throw new ApiError(409, 'An administrator already exists or this account is no longer eligible.');
     return { message: 'This account is now the admin.' };
   }
   if (action === 'close') {
