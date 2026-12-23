@@ -314,6 +314,8 @@ test('hosted database role updates are limited to required columns', () => {
     assert.doesNotMatch(text,/GRANT SELECT, INSERT, UPDATE ON campaigns TO admint_app/);
   }
   assert.match(grants,/REVOKE ALL ON ALL TABLES IN SCHEMA public FROM admint_app/);
+  assert.match(checks,/GRANT UPDATE ON users, rate_limits, campaigns, ad_views, wallet_challenges, wallets, campaign_reports TO admint_app/);
+  assert.match(checks,/db\/migrations\/007_column_level_update_grants\.sql/);
   assert.match(checks,/has_column_privilege\('admint_app', 'users', 'created_at', 'UPDATE'\)/);
   assert.match(checks,/has_column_privilege\('admint_app', 'campaigns', 'owner_id', 'UPDATE'\)/);
 });
