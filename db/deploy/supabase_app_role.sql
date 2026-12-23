@@ -15,7 +15,17 @@ REVOKE ALL ON ALL TABLES IN SCHEMA public FROM admint_app;
 DO $$
 DECLARE
   column_grant record;
+  inherited_role record;
 BEGIN
+  FOR inherited_role IN
+    SELECT parent.rolname
+    FROM pg_auth_members membership
+    JOIN pg_roles parent ON parent.oid = membership.roleid
+    WHERE membership.member = (SELECT oid FROM pg_roles WHERE rolname = 'admint_app')
+  LOOP
+    EXECUTE format('REVOKE %I FROM admint_app', inherited_role.rolname);
+  END LOOP;
+
   FOR column_grant IN
     SELECT c.relname, a.attname
     FROM pg_class c
