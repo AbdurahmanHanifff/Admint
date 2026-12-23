@@ -285,7 +285,7 @@ test('login session creation is conditional on the password hash remaining curre
   const login = source('app/api/auth/login/route.ts');
   assert.match(auth, /password_hash=\$4/);
   assert.match(auth, /WHERE id=\$2 AND closed_at IS NULL/);
-  assert.match(auth, /if \(!created\.rowCount\) return false/);
+  assert.match(auth, /return created\.rowCount \? token : null/);
   assert.match(login, /startSession\(user\.id, user\.password_hash\)/);
 });
 
