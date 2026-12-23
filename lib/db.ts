@@ -21,7 +21,7 @@ export function db(): Pool {
       ssl: ca ? { ca } : undefined,
     });
     // A dropped idle connection must not crash the server.
-    pool.on('error', (error) => console.error('database connection error', error.message));
+    pool.on('error', (error: Error & { code?: string }) => console.error('database connection error', error.code ?? error.name ?? 'unknown'));
     globalForDb.admintPool = pool;
   }
   return globalForDb.admintPool;
