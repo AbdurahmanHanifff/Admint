@@ -16,6 +16,7 @@ DO $$
 DECLARE
   column_grant record;
   inherited_role record;
+  user_select_column record;
 BEGIN
   FOR inherited_role IN
     SELECT parent.rolname
@@ -24,6 +25,17 @@ BEGIN
     WHERE membership.member = (SELECT oid FROM pg_roles WHERE rolname = 'admint_app')
   LOOP
     EXECUTE format('REVOKE %I FROM admint_app', inherited_role.rolname);
+  END LOOP;
+
+  EXECUTE 'REVOKE SELECT ON public.users FROM admint_app';
+  FOR user_select_column IN
+    SELECT attname
+    FROM pg_attribute
+    WHERE attrelid = 'public.users'::regclass
+      AND attnum > 0
+      AND NOT attisdropped
+  LOOP
+    EXECUTE format('REVOKE SELECT (%I) ON public.users FROM admint_app', user_select_column.attname);
   END LOOP;
 
   FOR column_grant IN
@@ -41,7 +53,8 @@ BEGIN
 END
 $$;
 
-GRANT SELECT, INSERT ON users TO admint_app;
+GRANT INSERT ON users TO admint_app;
+GRANT SELECT (id, email, role, password_hash, closed_at) ON users TO admint_app;
 GRANT UPDATE (email, password_hash, recovery_hash, role, closed_at) ON users TO admint_app;
 DROP POLICY IF EXISTS app_access ON users;
 CREATE POLICY app_access ON users TO admint_app USING (true) WITH CHECK (true);
