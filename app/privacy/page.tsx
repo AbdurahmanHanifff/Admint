@@ -13,7 +13,7 @@ export default function Privacy() {
       <h2>What is not done</h2>
       <p>No advertising trackers, no sale of data, no payments, and no private keys or seed phrases.</p>
       <h2>Removing your data</h2>
-      <p>Close your account on the Account page. Your email is replaced with an invalid placeholder and your wallets are removed. Pseudonymized point and audit records remain linked to the closed-account UUID so the reward and audit history stays consistent; this is not full erasure of historical records.</p>
+      <p>Close your account on the Account page. Your email is replaced with an invalid placeholder, sessions and pending wallet challenges are deleted, and verified wallets are removed. Campaign submissions and their moderation history, ad-view records, campaign reports, test-point ledger entries and audit events are retained and remain linked to the closed-account UUID. These records are pseudonymized, not anonymous; the prototype does not currently perform full erasure or have an automated deletion schedule for historical records.</p>
     </section>
   );
 }
