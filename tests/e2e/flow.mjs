@@ -17,7 +17,7 @@ before(async () => {
   await db.connect();
   await db.query('DELETE FROM rate_limits');
   server = spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], {
-    env: { ...process.env, DATABASE_URL: process.env.APP_DATABASE_URL ?? process.env.DATABASE_URL, ADMIN_SETUP_CODE: SETUP, APP_ORIGIN: BASE, INSECURE_COOKIES: '1' },
+    env: { ...process.env, DATABASE_URL: process.env.APP_DATABASE_URL ?? process.env.DATABASE_URL, ADMIN_SETUP_CODE: SETUP, APP_ORIGIN: BASE },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   for (let i = 0; i < 100; i++) {
