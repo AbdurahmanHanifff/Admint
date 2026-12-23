@@ -21,7 +21,7 @@ export const POST = post(async (body) => {
       await client.query('DELETE FROM sessions WHERE user_id=$1', [user.id]);
       return issueRecoveryCode(user.id, client);
     });
-    await startSession(user.id, hash);
+    if (!(await startSession(user.id, hash))) throw new ApiError(401, 'Password changed again. Sign in with the latest password.');
     return { message: 'Password changed. Other devices were signed out.', recoveryCode };
   }
   if (action === 'recovery') return { recoveryCode: await issueRecoveryCode(user.id) };
