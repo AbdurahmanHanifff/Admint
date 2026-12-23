@@ -160,3 +160,21 @@ test('API request parsing enforces a streaming byte limit and avoids raw error l
   assert.match(api, /api request failed', detail\.code \?\? detail\.name/);
   assert.doesNotMatch(api, /console\.error\(error\)/);
 });
+
+test('hosted database grants avoid unnecessary destructive permissions', () => {
+  const grants = source('db/deploy/supabase_app_role.sql');
+  const migration = source('db/migrations/005_app_role_least_privilege.sql');
+  const roleTest = source('scripts/test-app-role.sh');
+  assert.match(grants, /GRANT SELECT, INSERT, UPDATE ON users/);
+  assert.match(grants, /GRANT SELECT, INSERT, UPDATE ON campaigns/);
+  assert.match(grants, /GRANT SELECT, INSERT, UPDATE ON ad_views/);
+  assert.match(grants, /GRANT SELECT, INSERT, UPDATE ON campaign_reports/);
+  assert.match(grants, /GRANT SELECT, INSERT, DELETE ON sessions/);
+  assert.match(grants, /GRANT SELECT, INSERT ON point_ledger/);
+  assert.match(grants, /GRANT SELECT, INSERT ON audit_events/);
+  assert.match(migration, /REVOKE DELETE ON public\.users, public\.campaigns, public\.ad_views, public\.campaign_reports/);
+  assert.match(migration, /rate_limits_window_start_idx/);
+  assert.match(migration, /wallet_challenges_expiry_idx/);
+  assert.match(roleTest, /has_table_privilege\('admint_app', 'point_ledger', 'UPDATE'\)/);
+  assert.match(roleTest, /admint_app is missing a required cleanup or unlink privilege/);
+});
