@@ -7,7 +7,7 @@ import { db } from './db';
 export type Role = 'viewer' | 'advertiser' | 'admin';
 export type User = { id: string; email: string; role: Role };
 
-const COOKIE = 'admint_session';
+const COOKIE = process.env.NODE_ENV === 'production' ? '__Host-admint_session' : 'admint_session';
 const MAX_AGE = 60 * 60 * 24 * 7;
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 const derive = (password: string, salt: Buffer) =>
@@ -45,7 +45,7 @@ export async function startSession(userId: string) {
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production' && process.env.INSECURE_COOKIES !== '1',
+    secure: process.env.NODE_ENV === 'production',
     path: '/',
     maxAge: MAX_AGE,
   });
@@ -58,7 +58,7 @@ export async function endSession() {
     if (token) await db().query('DELETE FROM sessions WHERE token_hash=$1', [sha256(token)]);
   } finally {
     // Clear the browser cookie even when database revocation fails.
-    jar.delete(COOKIE);
+    jar.set(COOKIE, '', {\n      httpOnly: true,\n      sameSite: 'lax',\n      secure: process.env.NODE_ENV === 'production',\n      path: '/',\n      maxAge: 0,\n    });
   }
 }
 
