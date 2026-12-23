@@ -61,7 +61,7 @@ BEGIN
     RAISE EXCEPTION 'new public functions must not inherit PUBLIC/browser/runtime execution grants';
   END IF;
 END
-$;
+$$;
 DROP FUNCTION public.admint_default_acl_function();
 DROP SEQUENCE public.admint_default_acl_sequence;
 DROP TABLE public.admint_default_acl_test;
