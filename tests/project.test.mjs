@@ -178,3 +178,17 @@ test('hosted database grants avoid unnecessary destructive permissions', () => {
   assert.match(roleTest, /has_table_privilege\('admint_app', 'point_ledger', 'UPDATE'\)/);
   assert.match(roleTest, /admint_app is missing a required cleanup or unlink privilege/);
 });
+
+test('documentation does not advertise the removed insecure production cookie override', () => {
+  assert.doesNotMatch(source('.env.example'), /INSECURE_COOKIES/);
+  assert.match(source('README.md'), /Node\.js 22\.x/);
+});
+
+test('GitHub Actions use current major actions and a pinned PostgreSQL patch release', () => {
+  const ci = source('.github/workflows/ci.yml');
+  const security = source('.github/workflows/security.yml');
+  assert.match(ci, /actions\/checkout@v7/);
+  assert.match(ci, /actions\/setup-node@v7/);
+  assert.match(ci, /image: postgres:16\.16/);
+  assert.match(security, /actions\/checkout@v7/);
+});
