@@ -1,5 +1,5 @@
 import { ApiError, clientIp, post, rateLimit, requireUser, uuid } from '../../../../lib/api';
-import { transaction } from '../../../../lib/db';
+import { lockUser, transaction } from '../../../../lib/db';
 import { DAILY_VIEW_CAP, EARN_PER_ADDRESS } from '../../../../lib/rules';
 
 export const POST = post(async (body, request) => {
@@ -7,8 +7,8 @@ export const POST = post(async (body, request) => {
   const viewId = uuid(body, 'viewId');
   const ip = clientIp(request);
   return transaction(async (client) => {
-    // Lock the user so parallel completions cannot slip past the daily cap.
-    await client.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [user.id]);
+    // One claim at a time per user, so parallel completions cannot slip past the daily cap.
+    await lockUser(client, user.id);
     const view = (await client.query(
       `SELECT v.campaign_id, v.completed_at, v.view_day = (now() AT TIME ZONE 'utc')::date AS today,
               -- Time counts from the start or the previous reward, whichever is later, so ads cannot be watched in parallel.

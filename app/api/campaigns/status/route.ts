@@ -1,5 +1,5 @@
 import { ApiError, integer, post, rateLimit, requireUser, text, uuid } from '../../../../lib/api';
-import { transaction } from '../../../../lib/db';
+import { lockUser, transaction } from '../../../../lib/db';
 import { PENDING_REVIEW_CAP } from '../../../../lib/rules';
 
 // action -> [required role, allowed current statuses, new status]
@@ -27,7 +27,7 @@ export const POST = post(async (body) => {
   const revision = action === 'approve' || action === 'reject' ? integer(body, 'revision', 0, 1_000_000_000) : null;
   return transaction(async (client) => {
     if (action === 'submit') {
-      await client.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [user.id]);
+      await lockUser(client, user.id);
       const pending = await client.query("SELECT count(*)::int AS n FROM campaigns WHERE owner_id=$1 AND status='review'", [user.id]);
       if (pending.rows[0].n >= PENDING_REVIEW_CAP) throw new ApiError(409, `You already have ${PENDING_REVIEW_CAP} campaigns waiting for review.`);
     }

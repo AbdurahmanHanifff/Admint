@@ -47,8 +47,8 @@ export async function createSessionToken(
   const token = randomBytes(32).toString('base64url');
   const created = await client.query(
     `INSERT INTO sessions (token_hash, user_id, expires_at)
-     SELECT $1, id, now() + make_interval(secs => $3) FROM users
-     WHERE id=$2 AND closed_at IS NULL AND ($4::text IS NULL OR password_hash=$4) FOR SHARE`,
+     SELECT $1, $2::uuid, now() + make_interval(secs => $3)
+     WHERE public.lock_active_user($2::uuid, $4::text)`,
     [sha256(token), userId, MAX_AGE, passwordHash ?? null],
   );
   return created.rowCount ? token : null;

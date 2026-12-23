@@ -39,7 +39,7 @@ function checkOrigin(request: Request) {
       throw new Error('APP_ORIGIN is required in production');
     }
     const configured = process.env.APP_ORIGIN ? new URL(process.env.APP_ORIGIN) : null;
-    if (process.env.NODE_ENV === 'production' && configured?.protocol !== 'https:') {
+    if (process.env.NODE_ENV === 'production' && configured?.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(configured?.hostname ?? '')) {
       throw new Error('APP_ORIGIN must use HTTPS in production');
     }
     expectedOrigin = configured ? configured.origin : new URL(request.url).origin;

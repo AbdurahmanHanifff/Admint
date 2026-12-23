@@ -28,13 +28,15 @@ Set the restricted `admint_app` `DATABASE_URL` and `APP_ORIGIN` on the host. Run
 ## Checks
 ```bash
 npm run verify && npm test && npm run typecheck && npm run build
-npm run db:migrate && npm run test:e2e   # use a throwaway database
+# end-to-end tests: use a throwaway database
+export MIGRATION_DATABASE_URL="$DATABASE_URL"
+npm run db:migrate && CLIENT_IP_HEADER=x-test-client-ip npm run test:e2e
 ```
 
 ## Known limits
 - The timer proves time passed, not that a person paid attention. Anyone can create several accounts, so points must not gain value without real anti-fraud checks.
 - No email verification. Password reset uses a one-time recovery code instead of email.
-- Per-IP limits apply on Vercel only.
+- Per-IP limits apply on Vercel, or behind a proxy you trust that sets `CLIENT_IP_HEADER`.
 
 ## Before any real money
 An ad provider that explicitly permits crypto rewards, legal and compliance review, a payout provider, fraud controls, and an independent security review. See `SECURITY.md` and `docs/LAUNCH_CHECKLIST.md`. The SQL in `docs/database/` is an earlier design draft; the live schema is in `db/migrations/`.

@@ -135,7 +135,7 @@ test('login is rate limited and pages require sign-in', async () => {
   for (const path of ['/earn', '/advertise', '/admin', '/wallet']) assert.equal((await client()(path)).status, 307, path);
 });
 
-test('recovery, password change, admin claim and account closure', async () => {
+test('recovery, password change and account closure', async () => {
   const email = `rec-${run}@example.test`;
   const user = client();
   const { recoveryCode } = (await user('/api/auth/signup', { email, password: 'correct-horse-battery' })).body;
@@ -146,8 +146,7 @@ test('recovery, password change, admin claim and account closure', async () => {
   assert.equal((await user('/earn')).status, 307, 'old session ended');
   assert.equal((await user('/api/auth/login', { email, password: 'a-brand-new-password' })).status, 200);
   const act = (body) => user('/api/account', { current: 'a-brand-new-password', ...body });
-  assert.equal((await act({ action: 'admin', code: 'x'.repeat(30) })).status, 403);
-  assert.equal((await act({ action: 'admin', code: SETUP })).status, 409, 'an admin already exists');
+  assert.equal((await act({ action: 'admin', code: 'x'.repeat(30) })).status, 400, 'no runtime admin setup');
   assert.equal((await user('/api/account', { action: 'close', current: 'nope' })).status, 401);
   assert.equal((await act({ action: 'close' })).status, 200);
   assert.equal((await db.query("SELECT 1 FROM audit_events WHERE actor_id=(SELECT id FROM users WHERE email LIKE 'closed-%@invalid' ORDER BY closed_at DESC LIMIT 1) AND action='account.close'")).rowCount, 1);
@@ -315,4 +314,17 @@ test('account verification rejects overlong current passwords rather than trunca
     'a valid 200-character prefix with appended characters must not be accepted',
   );
   assert.equal((await call('/api/account', { action: 'recovery', current: password })).status, 200);
+});
+
+test('signup takes real email addresses and the wallet message has real line breaks', async () => {
+  await db.query('DELETE FROM rate_limits');
+  const call = client();
+  const signup = (email) => call('/api/auth/signup', { email, password: 'correct-horse-battery' });
+  assert.equal((await signup('no-at-sign')).status, 400);
+  assert.equal((await signup('two words@example.com')).status, 400);
+  assert.equal((await signup(`sam.smith+s-${run}@sales.example.com`)).status, 200);
+  const wallet = privateKeyToAccount(generatePrivateKey());
+  const { message } = (await call('/api/wallet/challenge', { address: wallet.address, chainId: '0x1' })).body;
+  assert.equal(message.split('\n').length, 9);
+  assert.ok(!message.includes('\\n'));
 });

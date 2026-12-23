@@ -41,3 +41,8 @@ export async function transaction<T>(work: (client: PoolClient) => Promise<T>): 
     client.release();
   }
 }
+
+/** Makes one user's transactions take turns, without needing write access to the users table. */
+export function lockUser(client: PoolClient, userId: string) {
+  return client.query('SELECT pg_advisory_xact_lock(727003, hashtext($1))', [userId]);
+}

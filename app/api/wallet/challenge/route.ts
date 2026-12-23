@@ -26,7 +26,7 @@ export const POST = post(async (body, request) => {
     `Nonce: ${randomBytes(16).toString('hex')}`,
     `Issued: ${now.toISOString()}`,
     `Expires: ${expires.toISOString()}`,
-  ].join('\\n');
+  ].join('\n');
   const result = await db().query(
     'INSERT INTO wallet_challenges (user_id, address, chain_id, message, expires_at) VALUES ($1,$2,$3,$4,$5) RETURNING id',
     [user.id, address.toLowerCase(), Number(chainHex), message, expires],

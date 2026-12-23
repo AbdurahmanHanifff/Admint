@@ -12,7 +12,7 @@ button.link{background:none;border:0;padding:0;text-decoration:underline;cursor:
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .item{border-top:1px solid #e0e7e2;padding:14px 0;overflow-wrap:anywhere}
 textarea:focus-visible,select:focus-visible{outline:3px solid #f0ad32;outline-offset:3px}
-@media(max-width:600px){.nav nav a:first-child{margin-left:0}}
+@media(max-width:600px){.nav nav a:first-child,.nav nav button.link{margin-left:0}}
 .code:empty{display:none}.code{font-family:monospace;font-size:1.3rem;overflow-wrap:anywhere;user-select:all}
 progress{width:100%;max-width:320px;accent-color:#146b4d;display:block}
 summary{cursor:pointer;font-weight:700;margin-bottom:10px}
