@@ -254,7 +254,10 @@ test('campaign moderation uses revisions and caps pending review queue', () => {
   assert.ok(admin.includes('coalesce(c.submitted_at, c.created_at)'));
   assert.ok(source('components/campaign-actions.tsx').includes('revision'));
   assert.ok(rules.includes('PENDING_REVIEW_CAP = 5'));
-  assert.ok(source('db/migrations/006_review_revision.sql').includes('ADD COLUMN revision integer'));
+  const migration = source('db/migrations/006_review_revision.sql');
+  assert.ok(migration.includes('ADD COLUMN revision integer'));
+  assert.ok(migration.includes('campaigns_review_queue_idx'));
+  assert.ok(migration.includes('campaigns_pending_owner_idx'));
 });
 
 test('network reward cap is prechecked before viewing and atomically enforced at claim', () => {
