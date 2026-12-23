@@ -126,6 +126,7 @@ export function text(body: Body, field: string, max: number, min = 1) {
   return value;
 }
 
+/** Parse only actual safe JSON integers; reject JavaScript coercion surprises. */
 export function integer(body: Body, field: string, min: number, max: number) {
   const value = body[field];
   // JSON API integers must be actual safe JSON numbers, not booleans, nulls, arrays or numeric strings.
@@ -135,13 +136,13 @@ export function integer(body: Body, field: string, min: number, max: number) {
   return value;
 }
 
-/** The client address, only where the host sets the header itself (so it cannot be spoofed). */
 export function uuid(body: Body, field: string) {
   const value = text(body, field, 36, 36);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw new ApiError(400, `${field} is invalid.`);
   return value;
 }
 
+/** The client address, only where the host sets the header itself (so it cannot be spoofed). */
 export function clientIp(request: Request) {
   const header = process.env.VERCEL ? 'x-vercel-forwarded-for' : process.env.CLIENT_IP_HEADER;
   return header ? (request.headers.get(header) ?? 'unknown') : 'local';
