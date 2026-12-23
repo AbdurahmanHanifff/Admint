@@ -1,0 +1,60 @@
+import { notFound, redirect } from 'next/navigation';
+import CampaignActions from '../../components/campaign-actions';
+import { currentUser } from '../../lib/auth';
+import { db } from '../../lib/db';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Admin() {
+  const user = await currentUser();
+  if (!user) redirect('/login');
+  if (user.role !== 'admin') notFound();
+  const [{ rows }, live, activity] = await Promise.all([db().query(
+    `SELECT c.id, c.name, c.message, c.link, c.duration_seconds, c.reward_points, c.view_limit, u.email
+     FROM campaigns c JOIN users u ON u.id=c.owner_id WHERE c.status='review' ORDER BY c.created_at LIMIT 100`,
+  ), db().query(
+    `SELECT c.id, c.name, c.message, c.status, c.views_used, c.view_limit,
+            (SELECT count(*)::int FROM campaign_reports r WHERE r.campaign_id=c.id) AS reports,
+            (SELECT string_agg(r.reason, ' | ') FROM (SELECT reason FROM campaign_reports WHERE campaign_id=c.id ORDER BY created_at DESC LIMIT 5) r) AS reasons
+     FROM campaigns c
+     WHERE c.status IN ('approved','paused') ORDER BY reports DESC, c.approved_at DESC LIMIT 100`,
+  ), db().query(
+    `SELECT a.id, a.action, a.created_at, u.email, c.name FROM audit_events a
+     JOIN users u ON u.id=a.actor_id LEFT JOIN campaigns c ON c.id=a.target_id ORDER BY a.id DESC LIMIT 30`,
+  )]);
+  return (
+    <>
+    <section className="panel">
+      <h1>Review queue</h1>
+      {rows.length === 0 && <p className="muted">Nothing waiting for review.</p>}
+      {rows.map((c) => (
+        <article key={c.id} className="item">
+          <b>{c.name}</b> · {c.email}
+          <p className="ad">{c.message}</p>
+          <p className="muted">{c.link ?? 'No link'} · {c.duration_seconds}s · {c.reward_points} points · {c.view_limit} views</p>
+          <CampaignActions id={c.id} actions={['approve', 'reject']} />
+        </article>
+      ))}
+    </section>
+    <section className="panel">
+      <h2>Live and paused</h2>
+      {live.rows.length === 0 && <p className="muted">No live campaigns.</p>}
+      {live.rows.map((c) => (
+        <article key={c.id} className="item">
+          <b>{c.name}</b> <span className="pill">{c.status}</span>
+          <p className="ad">{c.message}</p>
+          <p className="muted">{c.views_used} of {c.view_limit} views</p>
+          {c.reports > 0 && <p className="error">{c.reports} report(s): {c.reasons}</p>}
+          <CampaignActions id={c.id} actions={['takedown']} />
+        </article>
+      ))}
+    </section>
+    <section className="panel">
+      <h2>Recent activity</h2>
+      {activity.rows.length === 0 ? <p className="muted">Nothing yet.</p> : (
+        <ul>{activity.rows.map((a) => <li key={a.id}>{a.created_at.toISOString().slice(0, 16).replace('T', ' ')} UTC · {a.email} · {a.action}{a.name ? ` · ${a.name}` : ''}</li>)}</ul>
+      )}
+    </section>
+    </>
+  );
+}

@@ -1,5 +1,40 @@
 # AdMint
 
-AdMint is an advertiser-funded rewards marketplace prototype. This repository is being initialized from the AdMint MVP starter. The current application is a demo only: it does not serve real ads, create redeemable earnings, verify wallet ownership, or send cryptocurrency.
+AdMint is an advertiser-funded rewards marketplace built with Next.js, TypeScript and PostgreSQL. It runs in **test mode**: rewards are non-redeemable test points. It does not serve paid ads, create redeemable earnings, bill advertisers, or send cryptocurrency.
 
-See the full project package and implementation notes in the release archive supplied with the project. Do not deploy with real funds until authentication, server-side verification, financial ledger procedures, provider permissions, compliance review, and end-to-end tests are complete.
+## What works
+- Email and password accounts (viewer, advertiser, admin)
+- Advertisers draft, submit, pause and resume campaigns; admins approve, reject with a reason, or take down live campaigns; viewers can report an ad
+- Viewers read a sponsored message for a server-enforced minimum time and earn test points (once per campaign per day, 20 views a day)
+- Append-only point ledger and view limits that cannot be overspent
+- Wallet ownership verification by signed message (Ethereum, Polygon, Arbitrum One, Base; ordinary wallets only, not smart-contract wallets)
+
+## Test instance
+https://admint-test.vercel.app (test mode, points have no value)
+
+## Run locally
+Needs Node.js 20.9+ (22 recommended) and PostgreSQL 14+.
+```bash
+npm install
+export DATABASE_URL=postgres://user:password@localhost:5432/admint
+npm run db:migrate
+npm run dev
+```
+Open http://localhost:3000. To make an admin, sign up, then run `npm run make-admin -- you@example.com`.
+
+## Deploying a test instance
+Set `DATABASE_URL` and `APP_ORIGIN` on the host and run `npm run db:migrate` once. Use TLS to the database.
+
+## Checks
+```bash
+npm run verify && npm test && npm run typecheck && npm run build
+npm run db:migrate && npm run test:e2e   # use a throwaway database
+```
+
+## Known limits
+- The timer proves time passed, not that a person paid attention. Anyone can create several accounts, so points must not gain value without real anti-fraud checks.
+- No email verification. Password reset uses a one-time recovery code instead of email.
+- Per-IP limits apply on Vercel only.
+
+## Before any real money
+An ad provider that explicitly permits crypto rewards, legal and compliance review, a payout provider, fraud controls, and an independent security review. See `SECURITY.md` and `docs/LAUNCH_CHECKLIST.md`. The SQL in `docs/database/` is an earlier design draft; the live schema is in `db/migrations/`.

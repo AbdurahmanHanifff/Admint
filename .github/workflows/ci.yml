@@ -1,0 +1,41 @@
+name: AdMint CI
+on:
+  push:
+    branches: [main, development, "feature/**"]
+  pull_request:
+    branches: [main, development]
+permissions:
+  contents: read
+concurrency:
+  group: admint-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:ci-only@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run verify
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run db:migrate
+      - run: sh scripts/test-app-role.sh
+      - run: npm run test:e2e
+        env:
+          APP_DATABASE_URL: postgres://admint_app:ci-only@localhost:5432/postgres
+      - run: npm audit --audit-level=high
