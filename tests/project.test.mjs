@@ -33,3 +33,10 @@ test('local Node runtime matches the CI Node major version', () => {
 
 test('README states the app is test mode with no payouts', () => { const readme = source('README.md'); assert.match(readme,/test mode/i); assert.match(readme,/does not.*send cryptocurrency/i); });
 test('wallet UI signs messages only and never sends transactions', () => { const wallet = source('components/wallet-connect.tsx'); assert.match(wallet,/personal_sign/); assert.doesNotMatch(wallet,/eth_sendTransaction|eth_signTransaction|eth_signTypedData/); });
+
+
+test('transport security policy includes one-year HSTS', () => {
+  const config = source('next.config.ts');
+  assert.match(config,/Strict-Transport-Security/);
+  assert.match(config,/max-age=31536000/);
+});
