@@ -34,6 +34,7 @@ export const POST = post(async (body) => {
   if (action === 'close') {
     // The ledger is append-only, so the account is anonymised rather than deleted.
     await transaction(async (client) => {
+      await client.query("INSERT INTO audit_events (actor_id, action) VALUES ($1,'account.close')", [user.id]);
       await client.query(
         "UPDATE users SET email = 'closed-' || id || '@invalid', password_hash='00:00', recovery_hash=NULL, closed_at=now() WHERE id=$1",
         [user.id],
