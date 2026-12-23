@@ -448,7 +448,7 @@ test('runtime user reads are column-scoped and exclude recovery hashes', () => {
   for (const content of [migration, grants]) {
     assert.match(content, /REVOKE SELECT ON public\.users FROM admint_app/);
     assert.match(content, /REVOKE SELECT \(%I\) ON public\.users FROM admint_app/);
-    assert.match(content, /GRANT SELECT \(id, email, role, password_hash, closed_at\) ON users TO admint_app/);
+    assert.match(content, /GRANT SELECT \(id, email, role, password_hash, closed_at\) ON (?:public\\.)?users TO admint_app/);
   }
   assert.match(testScript, /GRANT SELECT \(recovery_hash, created_at\) ON users TO admint_app/);
   assert.match(testScript, /has_column_privilege\('admint_app', 'users', 'recovery_hash', 'SELECT'\)/);
