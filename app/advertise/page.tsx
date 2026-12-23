@@ -30,7 +30,7 @@ export default async function Advertise() {
             {c.status === 'rejected' && c.review_note && <p className="error">Rejected: {c.review_note}</p>}
             <progress value={c.views_used} max={c.view_limit} aria-label={`Views used for ${c.name}`} />
             {c.status === 'draft' && <details><summary>Edit</summary><CampaignForm draft={c as Draft} /></details>}
-            <CampaignActions id={c.id} actions={NEXT[c.status] ?? []} />
+            <CampaignActions id={c.id} name={c.name} actions={NEXT[c.status] ?? []} />
           </article>
         ))}
       </section>
