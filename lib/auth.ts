@@ -2,6 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
 import { cache } from 'react';
+import type { PoolClient } from 'pg';
 import { db } from './db';
 
 export type Role = 'viewer' | 'advertiser' | 'admin';
