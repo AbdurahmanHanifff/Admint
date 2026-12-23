@@ -31,6 +31,10 @@ psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/008_harden_public_sc
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT SELECT ON users TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT SELECT (recovery_hash, created_at) ON users TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/009_column_level_user_select.sql
+# Simulate legacy broad INSERT permissions; migration 010 must remove them and restore the allowlist.
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT INSERT ON users, sessions, rate_limits, campaigns, ad_views, point_ledger, wallet_challenges, wallets, audit_events, campaign_reports TO admint_app"
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT INSERT (created_at) ON users TO admint_app"
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/010_column_level_insert_and_admin_guard.sql
 # Verify that objects created after migration 008 do not regain browser/PUBLIC default ACLs.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE public.admint_default_acl_test (id integer);
@@ -59,6 +63,28 @@ DROP FUNCTION public.admint_default_acl_function();
 DROP SEQUENCE public.admint_default_acl_sequence;
 DROP TABLE public.admint_default_acl_test;
 SQL
+BEGIN;
+SET LOCAL ROLE admint_app;
+DO $test$
+DECLARE
+  blocked boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.users (email, password_hash, role)
+    VALUES ('admin-insert-guard@example.test', '00:00', 'admin');
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM = 'Administrator accounts must be provisioned through the first-admin setup flow.' THEN
+      blocked := true;
+    ELSE
+      RAISE;
+    END IF;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'runtime role unexpectedly inserted an administrator account';
+  END IF;
+END
+$test$;
+ROLLBACK;
 # Re-running the grants script must remain idempotent and preserve column-level rights.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/deploy/supabase_app_role.sql
 
@@ -84,6 +110,24 @@ BEGIN
      OR has_table_privilege('anon', 'campaigns', 'SELECT')
      OR has_table_privilege('authenticated', 'campaigns', 'SELECT') THEN
     RAISE EXCEPTION 'browser-facing Supabase roles must not access application tables directly';
+  END IF;
+  IF has_table_privilege('admint_app', 'users', 'INSERT')
+     OR has_table_privilege('admint_app', 'sessions', 'INSERT')
+     OR has_table_privilege('admint_app', 'campaigns', 'INSERT')
+     OR has_table_privilege('admint_app', 'ad_views', 'INSERT')
+     OR has_table_privilege('admint_app', 'point_ledger', 'INSERT')
+     OR has_table_privilege('admint_app', 'wallet_challenges', 'INSERT')
+     OR has_table_privilege('admint_app', 'wallets', 'INSERT')
+     OR has_table_privilege('admint_app', 'audit_events', 'INSERT')
+     OR has_table_privilege('admint_app', 'campaign_reports', 'INSERT')
+     OR has_column_privilege('admint_app', 'users', 'created_at', 'INSERT')
+     OR has_column_privilege('admint_app', 'campaigns', 'created_at', 'INSERT')
+     OR NOT has_column_privilege('admint_app', 'users', 'email', 'INSERT')
+     OR NOT has_column_privilege('admint_app', 'users', 'password_hash', 'INSERT')
+     OR NOT has_column_privilege('admint_app', 'users', 'role', 'INSERT')
+     OR NOT has_column_privilege('admint_app', 'campaigns', 'owner_id', 'INSERT')
+     OR NOT has_column_privilege('admint_app', 'point_ledger', 'points', 'INSERT') THEN
+    RAISE EXCEPTION 'runtime INSERT privileges must be column-scoped to application fields';
   END IF;
   IF has_table_privilege('admint_app', 'users', 'SELECT')
      OR has_column_privilege('admint_app', 'users', 'recovery_hash', 'SELECT')
