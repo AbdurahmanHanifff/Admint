@@ -35,15 +35,57 @@ function checkOrigin(request: Request) {
   if (new URL(origin).origin !== expectedOrigin) throw new ApiError(403, 'Cross-origin request refused.');
 }
 
+
+const MAX_BODY_BYTES = 10_000;
+
+/** Read an untrusted request incrementally so oversized bodies are rejected before full allocation. */
+async function readLimitedBody(request: Request): Promise<string> {
+  const declaredLength = request.headers.get('content-length');
+  if (declaredLength !== null) {
+    const length = Number(declaredLength);
+    if (!Number.isSafeInteger(length) || length < 0) throw new ApiError(400, 'Invalid content length.');
+    if (length > MAX_BODY_BYTES) throw new ApiError(413, 'Request too large.');
+  }
+
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => {});
+        throw new ApiError(413, 'Request too large.');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new ApiError(400, 'Invalid request encoding.');
+  }
+}
+
 type Body = Record<string, unknown>;
 
 export function post(handler: (body: Body, request: Request) => Promise<object>) {
   return async (request: Request) => {
     try {
       checkOrigin(request);
-      if (Number(request.headers.get('content-length')) > 10_000) throw new ApiError(413, 'Request too large.');
-      const text = await request.text();
-      if (text.length > 10_000) throw new ApiError(413, 'Request too large.');
+      const text = await readLimitedBody(request);
       let body: unknown;
       try {
         body = JSON.parse(text || '{}');
@@ -54,7 +96,8 @@ export function post(handler: (body: Body, request: Request) => Promise<object>)
       return NextResponse.json(await handler(body as Body, request));
     } catch (error) {
       if (error instanceof ApiError) return NextResponse.json({ error: error.message }, { status: error.status });
-      console.error(error);
+      const detail = error as Error & { code?: string };
+      console.error('api request failed', detail.code ?? detail.name ?? 'unknown');
       return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 });
     }
   };
