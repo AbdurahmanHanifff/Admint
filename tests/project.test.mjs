@@ -20,7 +20,7 @@ test('draft hardening migration enforces wallet ownership and ledger integrity',
 });
 
 test('baseline response security headers include restrictive CSP directives', () => {
-  const config = source('middleware.ts');
+  const config = source('proxy.ts');
   for (const directive of ["default-src 'self'","object-src 'none'","frame-ancestors 'none'","base-uri 'self'","form-action 'self'"]) assert.ok(config.includes(directive),directive);
   assert.match(config,/Content-Security-Policy/);
 });
@@ -48,4 +48,13 @@ test('hosted install prepares the ignored Supabase TLS certificate', () => {
   assert.match(script,/certs\/db-ca\.crt/);
   assert.match(script,/BEGIN CERTIFICATE/);
   assert.match(source('.gitignore'),/^certs\//m);
+});
+
+
+test('Next.js 16 request proxy uses the current proxy convention', () => {
+  const proxy = source('proxy.ts');
+  assert.match(proxy,/export function proxy\\(/);
+  assert.match(proxy,/content-security-policy/);
+  assert.match(proxy,/nonce-/);
+  assert.ok(!existsSync('middleware.ts'), 'deprecated middleware convention is removed');
 });
