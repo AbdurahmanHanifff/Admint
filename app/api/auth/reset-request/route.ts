@@ -1,5 +1,6 @@
 import { after } from 'next/server';
 import { ApiError, clientIp, post, rateLimit, text } from '../../../../lib/api';
+import { requireHuman } from '../../../../lib/bot-check';
 import { db } from '../../../../lib/db';
 import { sendLink } from '../../../../lib/email-links';
 import { mailEnabled } from '../../../../lib/mail';
@@ -9,6 +10,7 @@ export const POST = post(async (body, request) => {
   const email = text(body, 'email', 200, 3).toLowerCase();
   const ip = clientIp(request);
   if (ip !== 'local') await rateLimit(`reset-ip:${ip}`, 10, 3600);
+  await requireHuman(body, ip);
   await rateLimit(`reset:${email}`, 3, 3600);
   await rateLimit('reset', 100, 3600);
   // Looked up and sent after the reply, so timing and wording are the same whether or not the account exists.

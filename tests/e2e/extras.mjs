@@ -8,8 +8,10 @@ import pg from 'pg';
 const PORT = 3124;
 const BASE = `http://localhost:${PORT}`;
 const run = Date.now();
+const human = { 'cf-turnstile-response': 'human' };
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 const mails = [];
+let checkerDown = false;
 let server, stub;
 
 before(async () => {
@@ -19,6 +21,12 @@ before(async () => {
     let raw = '';
     req.on('data', (chunk) => (raw += chunk));
     req.on('end', () => {
+      if (req.url === '/siteverify') {
+        const form = new URLSearchParams(raw);
+        const success = form.get('secret') === 'test-secret' && form.get('response') === 'human';
+        res.writeHead(checkerDown ? 500 : 200).end(JSON.stringify({ success }));
+        return;
+      }
       mails.push(JSON.parse(raw));
       res.writeHead(200).end('{}');
     });
@@ -29,6 +37,7 @@ before(async () => {
     env: {
       ...process.env, DATABASE_URL: process.env.APP_DATABASE_URL ?? process.env.DATABASE_URL, APP_ORIGIN: BASE,
       RESEND_API_KEY: 'test-key', MAIL_FROM: 'AdMint <no-reply@example.test>', MAIL_API_URL: `${outside}/mail`,
+      TURNSTILE_SITE_KEY: 'test-site', TURNSTILE_SECRET_KEY: 'test-secret', TURNSTILE_VERIFY_URL: `${outside}/siteverify`,
     },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
@@ -68,7 +77,7 @@ async function mailTo(email, path) {
 test('earning needs a confirmed email, and the link works once', async () => {
   const email = `verify-${run}@example.test`;
   const user = client();
-  assert.equal((await user('/api/auth/signup', { email, password: 'correct-horse-battery' })).status, 200);
+  assert.equal((await user('/api/auth/signup', { email, password: 'correct-horse-battery', ...human })).status, 200);
   const token = await mailTo(email, 'verify');
   const start = () => user('/api/views/start', { campaignId: '00000000-0000-0000-0000-000000000000' });
   assert.equal((await start()).status, 403);
@@ -82,9 +91,9 @@ test('earning needs a confirmed email, and the link works once', async () => {
 test('password reset by email: same answer for strangers, single use, ends old sessions', async () => {
   const email = `reset-${run}@example.test`;
   const user = client();
-  await user('/api/auth/signup', { email, password: 'correct-horse-battery' });
-  const known = await client()('/api/auth/reset-request', { email });
-  const unknown = await client()('/api/auth/reset-request', { email: `nobody-${run}@example.test` });
+  await user('/api/auth/signup', { email, password: 'correct-horse-battery', ...human });
+  const known = await client()('/api/auth/reset-request', { email, ...human });
+  const unknown = await client()('/api/auth/reset-request', { email: `nobody-${run}@example.test`, ...human });
   assert.deepEqual([known.status, known.body], [unknown.status, unknown.body]);
   const token = await mailTo(email, 'reset');
   assert.ok(!mails.some((m) => m.to[0].startsWith('nobody-')));
@@ -100,8 +109,24 @@ test('password reset by email: same answer for strangers, single use, ends old s
 
 test('an expired link is refused', async () => {
   const email = `old-${run}@example.test`;
-  await client()('/api/auth/signup', { email, password: 'correct-horse-battery' });
+  await client()('/api/auth/signup', { email, password: 'correct-horse-battery', ...human });
   const token = await mailTo(email, 'verify');
   await db.query("UPDATE email_tokens SET expires_at = now() - interval '1 minute' WHERE user_id=(SELECT id FROM users WHERE email=$1)", [email]);
   assert.equal((await client()('/api/auth/verify', { token })).status, 400);
+});
+
+test('sign-up and reset requests need the human check, and fail closed', async () => {
+  await db.query('DELETE FROM rate_limits');
+  const email = `bot-${run}@example.test`;
+  const signup = (extra) => client()('/api/auth/signup', { email, password: 'correct-horse-battery', ...extra });
+  assert.equal((await signup({})).status, 400);
+  assert.equal((await signup({ 'cf-turnstile-response': 'robot' })).status, 400);
+  assert.equal((await client()('/api/auth/reset-request', { email })).status, 400);
+  checkerDown = true;
+  assert.equal((await signup(human)).status, 503);
+  checkerDown = false;
+  assert.equal((await db.query('SELECT 1 FROM users WHERE email=$1', [email])).rowCount, 0);
+  assert.equal((await signup(human)).status, 200);
+  const policy = (await client()('/login')).headers.get('content-security-policy');
+  assert.match(policy, /frame-src 'self' https:\/\/challenges\.cloudflare\.com/);
 });

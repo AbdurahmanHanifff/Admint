@@ -12,6 +12,7 @@ export default function Privacy() {
         <li>Wallet addresses you verify, and reports you make about ads</li>
         <li>A sign-in cookie, and short-lived rate-limit counters keyed by HMAC-protected account, email, and IP identifiers. Raw email and IP values are not stored as rate-limit keys.</li>
       </ul>
+      <p>If the human check is switched on, Cloudflare Turnstile receives technical information about your browser and address when you sign up or ask for a reset link.</p>
       <h2>What is not done</h2>
       <p>No advertising trackers, no sale of data, no payments, and no private keys or seed phrases.</p>
       <h2>Removing your data</h2>

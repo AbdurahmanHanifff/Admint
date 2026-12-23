@@ -1,10 +1,12 @@
 'use client';
 import { useState, type FormEvent } from 'react';
+import Turnstile from './turnstile';
 import RecoveryCode from './recovery-code';
 import { homeFor } from '../lib/rules';
 import { send } from '../lib/client';
 
-export default function LoginForm() {
+export default function LoginForm({ siteKey }: { siteKey?: string }) {
+  const [attempt, setAttempt] = useState(0);
   const [signup, setSignup] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -21,6 +23,8 @@ export default function LoginForm() {
       else window.location.assign(next);
     } catch (e) {
       setError((e as Error).message);
+      // A token works once.
+      setAttempt((n) => n + 1);
       setBusy(false);
     }
   }
@@ -43,6 +47,7 @@ export default function LoginForm() {
         <label>Email<input name="email" type="email" required autoComplete="email" /></label>
         <label>Password<input name="password" type="password" required minLength={signup ? 10 : 1} maxLength={200} autoComplete={signup ? 'new-password' : 'current-password'} /></label>
         {signup && <label>I am a<select name="role"><option value="viewer">Viewer</option><option value="advertiser">Advertiser</option></select></label>}
+        {signup && siteKey && <Turnstile siteKey={siteKey} attempt={attempt} />}
         <button className="button" disabled={busy}>{signup ? 'Create account' : 'Sign in'}</button>
       </form>
       {error && <p className="error" role="alert">{error}</p>}

@@ -1,9 +1,11 @@
 'use client';
 import { useState, type FormEvent } from 'react';
+import Turnstile from './turnstile';
 import RecoveryCode from './recovery-code';
 import { send } from '../lib/client';
 
-export default function RecoverForm({ emailReset }: { emailReset: boolean }) {
+export default function RecoverForm({ emailReset, siteKey }: { emailReset: boolean; siteKey?: string }) {
+  const [attempt, setAttempt] = useState(0);
   const [sent, setSent] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -27,6 +29,7 @@ export default function RecoverForm({ emailReset }: { emailReset: boolean }) {
     } catch (e) {
       setSent((e as Error).message);
     }
+    setAttempt((n) => n + 1);
     setBusy(false);
   }
   if (code) {
@@ -46,6 +49,7 @@ export default function RecoverForm({ emailReset }: { emailReset: boolean }) {
         <>
           <form method="post" onSubmit={requestLink}>
             <label>Account email<input name="email" type="email" required autoComplete="email" /></label>
+            {siteKey && <Turnstile siteKey={siteKey} attempt={attempt} />}
             <button className="button" disabled={busy}>Email me a reset link</button>
             <p role="status">{sent}</p>
           </form>
