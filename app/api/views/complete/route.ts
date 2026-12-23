@@ -13,7 +13,9 @@ export const POST = post(async (body, request) => {
     await client.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [user.id]);
     const view = (await client.query(
       `SELECT v.campaign_id, v.completed_at, v.view_day = (now() AT TIME ZONE 'utc')::date AS today,
-              extract(epoch FROM now() - v.started_at) >= c.duration_seconds AS long_enough
+              -- Time counts from the start or the previous reward, whichever is later, so ads cannot be watched in parallel.
+              extract(epoch FROM now() - greatest(v.started_at,
+                (SELECT max(p.completed_at) FROM ad_views p WHERE p.user_id = v.user_id))) >= c.duration_seconds AS long_enough
        FROM ad_views v JOIN campaigns c ON c.id = v.campaign_id
        WHERE v.id=$1 AND v.user_id=$2 FOR UPDATE OF v`,
       [viewId, user.id],

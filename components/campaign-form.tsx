@@ -8,9 +8,11 @@ export type Draft = { id: string; name: string; message: string; link: string | 
 export default function CampaignForm({ draft }: { draft?: Draft }) {
   const router = useRouter();
   const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
+    setBusy(true);
     try {
       await send('/api/campaigns', { ...Object.fromEntries(new FormData(form)), id: draft?.id });
       if (!draft) form.reset();
@@ -19,6 +21,7 @@ export default function CampaignForm({ draft }: { draft?: Draft }) {
     } catch (e) {
       setStatus((e as Error).message);
     }
+    setBusy(false);
   }
   return (
     <form method="post" onSubmit={submit}>
@@ -28,7 +31,7 @@ export default function CampaignForm({ draft }: { draft?: Draft }) {
       <label>Seconds to watch<input name="durationSeconds" type="number" min={5} max={120} defaultValue={draft?.duration_seconds ?? 15} required /></label>
       <label>Points per view<input name="rewardPoints" type="number" min={1} max={100} defaultValue={draft?.reward_points ?? 5} required /></label>
       <label>Maximum views<input name="viewLimit" type="number" min={1} max={100000} defaultValue={draft?.view_limit ?? 100} required /></label>
-      <button className="button">Save draft</button>
+      <button className="button" disabled={busy}>Save draft</button>
       <p role="status">{status}</p>
     </form>
   );

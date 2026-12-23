@@ -196,3 +196,22 @@ test('reports need a real view; admin sees them; pages carry a script nonce', as
   const scripts = (await response.text()).match(/<script[^>]*>/gi);
   assert.ok(scripts.length && scripts.every((s) => s.includes(`nonce="${nonce}"`)), 'every script has the nonce');
 });
+
+test('two ads cannot be watched in the same seconds', async () => {
+  await db.query('DELETE FROM rate_limits');
+  const watcher = await account('parallel', 'viewer');
+  const ids = [];
+  for (let i = 0; i < 2; i++) {
+    const id = (await advertiser('/api/campaigns', { ...draft, viewLimit: 5 })).body.id;
+    await advertiser('/api/campaigns/status', { id, action: 'submit' });
+    await admin('/api/campaigns/status', { id, action: 'approve' });
+    ids.push((await watcher('/api/views/start', { campaignId: id })).body.viewId);
+  }
+  await rewind(ids[0]);
+  await rewind(ids[1]);
+  const both = await Promise.all(ids.map((viewId) => watcher('/api/views/complete', { viewId })));
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+  // Once a full viewing time has passed since that reward, the second one counts.
+  await db.query("UPDATE ad_views SET completed_at = completed_at - interval '1 minute' WHERE id = ANY($1) AND completed_at IS NOT NULL", [ids]);
+  assert.equal((await watcher('/api/views/complete', { viewId: ids[both.findIndex((r) => r.status !== 200)] })).status, 200);
+});

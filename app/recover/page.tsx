@@ -5,14 +5,17 @@ import { send } from '../../lib/client';
 export default function Recover() {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+    setBusy(true);
     try {
       setCode((await send<{ recoveryCode: string }>('/api/auth/recover', Object.fromEntries(new FormData(event.currentTarget)))).recoveryCode);
     } catch (e) {
       setError((e as Error).message);
     }
+    setBusy(false);
   }
   if (code) {
     return (
@@ -31,7 +34,7 @@ export default function Recover() {
         <label>Email<input name="email" type="email" required autoComplete="email" /></label>
         <label>Recovery code<input name="code" required autoComplete="off" /></label>
         <label>New password<input name="password" type="password" required minLength={10} maxLength={200} autoComplete="new-password" /></label>
-        <button className="button">Reset password</button>
+        <button className="button" disabled={busy}>Reset password</button>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
     </section>

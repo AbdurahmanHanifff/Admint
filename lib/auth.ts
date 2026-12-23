@@ -1,5 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
+import { after } from 'next/server';
 import { cache } from 'react';
 import { db } from './db';
 
@@ -24,12 +25,20 @@ export async function checkPassword(password: string, stored: string) {
   return expected.length === actual.length && timingSafeEqual(actual, expected);
 }
 
+async function removeExpired() {
+  try {
+    await db().query('DELETE FROM sessions WHERE expires_at < now()');
+    await db().query("DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'");
+    await db().query("DELETE FROM wallet_challenges WHERE expires_at < now() - interval '1 day'");
+  } catch (error) {
+    console.error('cleanup failed', (error as Error).message);
+  }
+}
+
 export async function startSession(userId: string) {
   const token = randomBytes(32).toString('base64url');
-  await db().query('DELETE FROM sessions WHERE expires_at < now()');
-  await db().query("DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'");
-  await db().query("DELETE FROM wallet_challenges WHERE expires_at < now() - interval '1 day'");
   await db().query("INSERT INTO sessions VALUES ($1, $2, now() + make_interval(secs => $3))", [sha256(token), userId, MAX_AGE]);
+  after(removeExpired);
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',

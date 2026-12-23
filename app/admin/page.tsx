@@ -9,21 +9,19 @@ export default async function Admin() {
   const user = await currentUser();
   if (!user) redirect('/login');
   if (user.role !== 'admin') notFound();
-  const { rows } = await db().query(
+  const [{ rows }, live, activity] = await Promise.all([db().query(
     `SELECT c.id, c.name, c.message, c.link, c.duration_seconds, c.reward_points, c.view_limit, u.email
      FROM campaigns c JOIN users u ON u.id=c.owner_id WHERE c.status='review' ORDER BY c.created_at LIMIT 100`,
-  );
-  const live = await db().query(
+  ), db().query(
     `SELECT c.id, c.name, c.message, c.status, c.views_used, c.view_limit,
             (SELECT count(*)::int FROM campaign_reports r WHERE r.campaign_id=c.id) AS reports,
             (SELECT string_agg(r.reason, ' | ') FROM (SELECT reason FROM campaign_reports WHERE campaign_id=c.id ORDER BY created_at DESC LIMIT 5) r) AS reasons
      FROM campaigns c
      WHERE c.status IN ('approved','paused') ORDER BY reports DESC, c.approved_at DESC LIMIT 100`,
-  );
-  const activity = await db().query(
+  ), db().query(
     `SELECT a.id, a.action, a.created_at, u.email, c.name FROM audit_events a
      JOIN users u ON u.id=a.actor_id LEFT JOIN campaigns c ON c.id=a.target_id ORDER BY a.id DESC LIMIT 30`,
-  );
+  )]);
   return (
     <>
     <section className="panel">
