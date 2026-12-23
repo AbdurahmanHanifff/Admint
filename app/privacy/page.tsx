@@ -8,7 +8,7 @@ export default function Privacy() {
         <li>Your email, and a hash of your password and recovery code</li>
         <li>Campaigns you create, ads you view and test points</li>
         <li>Wallet addresses you verify, and reports you make about ads</li>
-        <li>A sign-in cookie, and short-lived rate-limit counters that can include your IP address</li>
+        <li>A sign-in cookie, and short-lived rate-limit counters keyed by HMAC-protected account, email, and IP identifiers. Raw email and IP values are not stored as rate-limit keys.</li>
       </ul>
       <h2>What is not done</h2>
       <p>No advertising trackers, no sale of data, no payments, and no private keys or seed phrases.</p>
