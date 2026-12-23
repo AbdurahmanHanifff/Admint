@@ -337,9 +337,12 @@ test('hosted database role updates are limited to required columns', () => {
   assert.match(grants,/GRANT EXECUTE ON FUNCTION public\.set_user_recovery_hash/);
   assert.match(grants,/GRANT EXECUTE ON FUNCTION public\.close_user_account/);
   assert.match(grants,/GRANT EXECUTE ON FUNCTION public\.claim_first_admin/);
+  assert.match(grants,/GRANT EXECUTE ON FUNCTION public\.claim_first_admin/);
   assert.match(checks,/GRANT UPDATE ON users, rate_limits, campaigns, ad_views, wallet_challenges, wallets, campaign_reports TO admint_app/);
   assert.match(checks,/db\/migrations\/007_column_level_update_grants\.sql/);
   assert.match(checks,/has_table_privilege\('admint_app', 'users', 'UPDATE'\)/);
+  assert.match(checks,/has_function_privilege\('admint_app', 'public\.claim_first_admin\(uuid\)', 'EXECUTE'\)/);
+  assert.match(checks,/has_function_privilege\('authenticated', 'public\.claim_first_admin\(uuid\)', 'EXECUTE'\)/);
   assert.match(checks,/has_column_privilege\('admint_app', 'users', 'role', 'UPDATE'\)/);
   assert.match(checks,/has_column_privilege\('admint_app', 'campaigns', 'owner_id', 'UPDATE'\)/);
 });
