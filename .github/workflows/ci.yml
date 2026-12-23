@@ -38,4 +38,5 @@ jobs:
       - run: npm run test:e2e
         env:
           APP_DATABASE_URL: postgres://admint_app:ci-only@localhost:5432/postgres
+          CLIENT_IP_HEADER: x-test-client-ip
       - run: npm audit --audit-level=high
