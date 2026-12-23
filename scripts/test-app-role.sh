@@ -16,6 +16,34 @@ psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE ON users, rate_limit
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE (created_at) ON users TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/007_column_level_update_grants.sql
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/008_harden_public_schema.sql
+# Verify that objects created after migration 008 do not regain browser/PUBLIC default ACLs.
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
+CREATE TABLE public.admint_default_acl_test (id integer);
+CREATE SEQUENCE public.admint_default_acl_sequence;
+CREATE FUNCTION public.admint_default_acl_function() RETURNS integer LANGUAGE sql AS $ SELECT 1 $;
+DO $
+BEGIN
+  IF has_table_privilege('anon', 'public.admint_default_acl_test', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.admint_default_acl_test', 'SELECT')
+     OR has_table_privilege('admint_app', 'public.admint_default_acl_test', 'SELECT') THEN
+    RAISE EXCEPTION 'new public tables must not inherit browser or runtime grants';
+  END IF;
+  IF has_sequence_privilege('anon', 'public.admint_default_acl_sequence', 'USAGE')
+     OR has_sequence_privilege('authenticated', 'public.admint_default_acl_sequence', 'USAGE')
+     OR has_sequence_privilege('admint_app', 'public.admint_default_acl_sequence', 'USAGE') THEN
+    RAISE EXCEPTION 'new public sequences must not inherit browser or runtime grants';
+  END IF;
+  IF has_function_privilege('anon', 'public.admint_default_acl_function()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.admint_default_acl_function()', 'EXECUTE')
+     OR has_function_privilege('admint_app', 'public.admint_default_acl_function()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'new public functions must not inherit PUBLIC/browser/runtime execution grants';
+  END IF;
+END
+$;
+DROP FUNCTION public.admint_default_acl_function();
+DROP SEQUENCE public.admint_default_acl_sequence;
+DROP TABLE public.admint_default_acl_test;
+SQL
 # Re-running the grants script must remain idempotent and preserve column-level rights.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/deploy/supabase_app_role.sql
 
