@@ -4,7 +4,6 @@
 - `DATABASE_URL`: the pooled connection string for the restricted `admint_app` runtime role (see `db/deploy/supabase_app_role.sql`)
 - `DATABASE_CA_FILE`: `certs/db-ca.crt` when using Supabase
 - `APP_ORIGIN`: the exact public HTTPS origin (required for production API writes)
-- `ADMIN_SETUP_CODE`: 20+ random characters, used once on the Account page to create the first admin
 
 Copy the pooler host exactly from the Supabase dashboard (Connect button). The `aws-N` prefix differs between projects, and a wrong one fails with `tenant/user not found`.
 
@@ -16,6 +15,10 @@ curl -sfL https://codeload.github.com/OWNER/Admint/tar.gz/SHA|tar xz --strip-com
 ```
 
 Redeploy with the new commit SHA to update. With the GitHub integration installed, import the repository and set the Vercel project install command to `sh scripts/hosted-install.sh`. The default `npm install` is not sufficient: this script uses the committed lockfile and downloads the Supabase CA certificate to `certs/db-ca.crt`, which is intentionally excluded from Git. Keep `DATABASE_CA_FILE` set to that exact path and the Vercel Node.js setting on `26.x`.
+
+## First administrator
+
+There is no administrator-bootstrap endpoint in the hosted application. Create the first admin only with the owner credential: `MIGRATION_DATABASE_URL='<owner connection>' npm run make-admin -- you@example.com`. The script serializes setup, refuses a second active admin and records the promotion in the audit log. Never put the owner URL in the hosted runtime.
 
 ## Database changes
 Run migrations separately with a database-owner connection, for example `MIGRATION_DATABASE_URL='<owner connection>' npm run db:migrate`. Run this as the same database role that creates application tables so migration 008's default privileges protect future objects owned by that role. Do not configure this owner URL in the Vercel runtime. Keep the hosted `DATABASE_URL` restricted to `admint_app`; extend `db/deploy/supabase_app_role.sql` and add an explicit migration for any new application table or permission. The hosted role's UPDATE privileges are column-scoped; do not restore whole-table UPDATE grants. Migration `007_column_level_update_grants.sql` tightens legacy column grants; migration `008_harden_public_schema.sql` revokes PUBLIC/browser-role schema access and tightens default privileges; migration `009_column_level_user_select.sql` limits runtime user reads to identity, role and authentication columns (never recovery hashes); migration `010_column_level_insert_and_admin_guard.sql` restricts inserts to application fields and blocks direct administrator signup; migration `011_secure_credential_mutations.sql` moves password changes, recovery-code validation/rotation, and account closure into restricted database functions so the runtime role cannot directly read or rewrite recovery hashes. Re-run `db/deploy/supabase_app_role.sql` after changing app table grants.
