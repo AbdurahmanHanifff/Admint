@@ -33,7 +33,8 @@ async function removeExpired() {
     await db().query("DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'");
     await db().query("DELETE FROM wallet_challenges WHERE expires_at < now() - interval '1 day'");
   } catch (error) {
-    console.error('cleanup failed', (error as Error).message);
+    const detail = error as Error & { code?: string };
+    console.error('cleanup failed', detail.code ?? detail.name ?? 'unknown');
   }
 }
 
