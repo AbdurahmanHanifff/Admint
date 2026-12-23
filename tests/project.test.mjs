@@ -303,7 +303,7 @@ test('hosted database role updates are limited to required columns', () => {
   const migration = source('db/migrations/007_column_level_update_grants.sql');
   const checks = source('scripts/test-app-role.sh');
   for (const text of [grants, migration]) {
-    assert.match(text,/REVOKE UPDATE ON users, rate_limits, campaigns, ad_views, wallet_challenges, wallets, campaign_reports FROM admint_app/);
+    if (text === migration) assert.match(text,/REVOKE UPDATE ON users, rate_limits, campaigns, ad_views, wallet_challenges, wallets, campaign_reports FROM admint_app/);
     assert.match(text,/GRANT UPDATE \(email, password_hash, recovery_hash, role, closed_at\) ON users TO admint_app/);
     assert.match(text,/GRANT UPDATE \(hits, window_start\) ON rate_limits TO admint_app/);
     assert.match(text,/GRANT UPDATE \(started_at, completed_at\) ON ad_views TO admint_app/);
@@ -313,6 +313,7 @@ test('hosted database role updates are limited to required columns', () => {
     assert.doesNotMatch(text,/GRANT SELECT, INSERT, UPDATE ON users TO admint_app/);
     assert.doesNotMatch(text,/GRANT SELECT, INSERT, UPDATE ON campaigns TO admint_app/);
   }
+  assert.match(grants,/REVOKE ALL ON ALL TABLES IN SCHEMA public FROM admint_app/);
   assert.match(checks,/has_column_privilege\('admint_app', 'users', 'created_at', 'UPDATE'\)/);
   assert.match(checks,/has_column_privilege\('admint_app', 'campaigns', 'owner_id', 'UPDATE'\)/);
 });
