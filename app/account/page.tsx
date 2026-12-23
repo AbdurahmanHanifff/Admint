@@ -8,12 +8,13 @@ export const dynamic = 'force-dynamic';
 export default async function Account() {
   const user = await currentUser();
   if (!user) redirect('/login');
-  const admin = await db().query("SELECT 1 FROM users WHERE role='admin' AND closed_at IS NULL");
+  const admins = await db().query("SELECT count(*)::int AS total FROM users WHERE role='admin' AND closed_at IS NULL");
+  const activeAdmins = admins.rows[0].total as number;
   return (
     <div className="narrow">
       <h1>Account</h1>
       <p>{user.email} · {user.role}</p>
-      <AccountForms canClaimAdmin={!admin.rowCount && Boolean(process.env.ADMIN_SETUP_CODE)} />
+      <AccountForms canClaimAdmin={activeAdmins === 0 && Boolean(process.env.ADMIN_SETUP_CODE)} canCloseAccount={user.role !== 'admin' || activeAdmins > 1} />
     </div>
   );
 }
