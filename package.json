@@ -21,14 +21,14 @@
     "viem": "2.58.15"
   },
   "devDependencies": {
-    "@types/node": "22.13.4",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "typescript": "7.1.2",
     "@types/pg": "8.23.1"
   },
   "engines": {
-    "node": "22.x"
+    "node": "26.x"
   },
   "overrides": {
     "postcss": "8.5.35"
