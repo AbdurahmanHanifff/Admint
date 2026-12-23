@@ -58,35 +58,6 @@ BEGIN
 END
 $admint$;
 
-CREATE OR REPLACE FUNCTION public.claim_first_admin(p_user_id uuid)
-RETURNS boolean
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, public
-AS $admint$
-DECLARE
-  promoted_user_id uuid;
-BEGIN
-  PERFORM pg_advisory_xact_lock(727002);
-  IF EXISTS (SELECT 1 FROM public.users WHERE role = 'admin' AND closed_at IS NULL) THEN
-    RETURN false;
-  END IF;
-
-  UPDATE public.users
-  SET role = 'admin'
-  WHERE id = p_user_id AND closed_at IS NULL
-  RETURNING id INTO promoted_user_id;
-
-  IF promoted_user_id IS NULL THEN
-    RETURN false;
-  END IF;
-
-  INSERT INTO public.audit_events (actor_id, action)
-  VALUES (promoted_user_id, 'admin.claim');
-  RETURN true;
-END
-$admint$;
-
 CREATE OR REPLACE FUNCTION public.close_user_account(p_user_id uuid)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -141,9 +112,10 @@ REVOKE ALL ON FUNCTION public.set_user_recovery_hash(uuid, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.set_user_password_if_current(uuid, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.consume_user_recovery_code(text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.close_user_account(uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.claim_first_admin(uuid) FROM PUBLIC;
 
 DO $admint$
+DECLARE
+  column_grant record;
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'admint_app') THEN
     EXECUTE 'REVOKE UPDATE ON public.users FROM admint_app';
@@ -157,7 +129,6 @@ BEGIN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.set_user_password_if_current(uuid, text, text) TO admint_app';
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.consume_user_recovery_code(text, text, text) TO admint_app';
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.close_user_account(uuid) TO admint_app';
-    EXECUTE 'GRANT EXECUTE ON FUNCTION public.claim_first_admin(uuid) TO admint_app';
   END IF;
 END
 $admint$;
