@@ -36,7 +36,7 @@ psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT INSERT ON users, sessions, 
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT INSERT (created_at) ON users TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/010_column_level_insert_and_admin_guard.sql
 # Simulate old direct credential UPDATE privileges; migration 011 must revoke them and grant scoped functions.
-psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE (email, password_hash, recovery_hash, closed_at) ON users TO admint_app"
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE (email, password_hash, recovery_hash, role, closed_at) ON users TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/011_secure_credential_mutations.sql
 # Verify that objects created after migration 008 do not regain browser/PUBLIC default ACLs.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
@@ -184,11 +184,13 @@ BEGIN
      OR has_table_privilege('admint_app', 'campaign_reports', 'UPDATE') THEN
     RAISE EXCEPTION 'application updates must be granted at column scope, not whole-table scope';
   END IF;
-  IF has_column_privilege('admint_app', 'users', 'password_hash', 'UPDATE')
+  IF has_table_privilege('admint_app', 'users', 'UPDATE')
+     OR has_column_privilege('admint_app', 'users', 'password_hash', 'UPDATE')
      OR has_column_privilege('admint_app', 'users', 'recovery_hash', 'UPDATE')
      OR has_column_privilege('admint_app', 'users', 'email', 'UPDATE')
      OR has_column_privilege('admint_app', 'users', 'closed_at', 'UPDATE')
-     OR NOT has_column_privilege('admint_app', 'users', 'role', 'UPDATE')
+     OR has_column_privilege('admint_app', 'users', 'role', 'UPDATE')
+     OR NOT has_function_privilege('admint_app', 'public.claim_first_admin(uuid)', 'EXECUTE')
      OR NOT has_column_privilege('admint_app', 'campaigns', 'status', 'UPDATE')
      OR NOT has_column_privilege('admint_app', 'campaigns', 'views_used', 'UPDATE')
      OR NOT has_column_privilege('admint_app', 'ad_views', 'completed_at', 'UPDATE')
