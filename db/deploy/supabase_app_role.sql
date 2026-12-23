@@ -1,7 +1,15 @@
 -- Least-privilege login for a hosted deployment. Create the role first:
 --   CREATE ROLE admint_app LOGIN PASSWORD '<generated>';
 GRANT USAGE ON SCHEMA public TO admint_app;
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+-- The browser-facing Supabase roles and PUBLIC must never gain direct DDL or table access.
+REVOKE CREATE ON SCHEMA public FROM PUBLIC, anon, authenticated, admint_app;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon, authenticated, admint_app;
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+ALTER ROLE admint_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
 -- Reset any previous broad grants before applying the documented application permissions.
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM admint_app;
 DO $$
