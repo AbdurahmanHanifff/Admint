@@ -9,6 +9,8 @@ DO \$\$ BEGIN
 END \$\$;
 SQL
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/deploy/supabase_app_role.sql
+# Re-running the grants script must not fail or widen privileges.
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/deploy/supabase_app_role.sql
 
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
 DO $$
