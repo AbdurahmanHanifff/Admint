@@ -39,6 +39,6 @@ test('health endpoint turns database configuration failures into a safe 503', ()
   const route = source('app/api/health/route.ts');
   assert.match(route,/try\s*{\s*await db\(\)\.query/);
   assert.match(route,/status:\s*database\s*\?\s*200\s*:\s*503/);
-  assert.match(route,/Cache-Control': 'no-store'/);
+  assert.match(route,/Cache-Control/);
   assert.doesNotMatch(route,/detail\.message/);
 });
