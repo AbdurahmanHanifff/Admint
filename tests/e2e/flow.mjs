@@ -64,6 +64,8 @@ test('accounts: admin cannot be self-assigned, cross-origin writes are refused',
   assert.equal((await db.query('SELECT role FROM users WHERE email=$1', [admin.email])).rows[0].role, 'viewer');
   await db.query("UPDATE users SET role='admin' WHERE email=$1", [admin.email]);
   assert.equal((await viewer('/api/auth/logout', {}, 'https://evil.example')).status, 403);
+  assert.equal((await viewer('/api/auth/logout', {}, BASE.replace('http:', 'https:'))).status, 403, 'same host over a different scheme is a different origin');
+  assert.equal((await viewer('/api/auth/logout', {}, BASE.replace(String(PORT), String(PORT + 1)))).status, 403, 'same host over a different port is a different origin');
   assert.equal((await client()('/api/auth/login', { email: viewer.email, password: 'wrong-password' })).status, 401);
   assert.equal((await client()('/api/auth/login', { email: viewer.email, password: 'correct-horse-battery' })).status, 200);
 });
