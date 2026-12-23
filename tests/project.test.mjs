@@ -275,3 +275,23 @@ test('trusted proxy IP header is opt-in and documented', () => {
   assert.ok(api.includes('process.env.CLIENT_IP_HEADER'));
   assert.ok(source('docs/THREAT_MODEL.md').includes('trusted reverse proxy'));
 });
+
+test('login session creation is conditional on the password hash remaining current', () => {
+  const auth = source('lib/auth.ts');
+  const login = source('app/api/auth/login/route.ts');
+  assert.match(auth, /password_hash=\$4/);
+  assert.match(auth, /WHERE id=\$2 AND closed_at IS NULL/);
+  assert.match(auth, /if \(!created\.rowCount\) return false/);
+  assert.match(login, /startSession\(user\.id, user\.password_hash\)/);
+});
+
+test('password changes and recovery rotate the single-use recovery code in their transaction', () => {
+  const account = source('app/api/account/route.ts');
+  const recovery = source('app/api/auth/recover/route.ts');
+  assert.match(account, /UPDATE users SET password_hash=\$1 WHERE id=\$2 AND password_hash=\$3/);
+  assert.match(account, /issueRecoveryCode\(user\.id, client\)/);
+  assert.match(recovery, /await transaction\(async \(client\)/);
+  assert.match(recovery, /issueRecoveryCode\(user\.id, client\)/);
+  assert.match(recovery, /DELETE FROM sessions WHERE user_id=\$1/);
+  assert.match(account, /account\.close/);
+});
