@@ -214,6 +214,8 @@ test('account closure delegates to the audited database function', () => {
   const migration = source('db/migrations/011_secure_credential_mutations.sql');
   assert.match(account, /public\.close_user_account/);
   assert.match(migration, /'account\.close'/);
+  assert.match(migration, /'admin\.claim'/);
+  assert.match(migration, /public\.claim_first_admin/);
   assert.match(migration, /pg_advisory_xact_lock\(727002\)/);
 });
 
@@ -321,7 +323,7 @@ test('hosted database role updates are limited to required columns', () => {
       assert.match(text,/REVOKE UPDATE \(%I\) ON public\.%I FROM admint_app/);
     }
     assert.match(text,/FOR column_grant IN/);
-    assert.match(text,/GRANT UPDATE \(role\) ON users TO admint_app/);
+    assert.doesNotMatch(text,/GRANT UPDATE \([^)]*\) ON users TO admint_app/);
     assert.doesNotMatch(text,/GRANT UPDATE \([^)]*(?:password_hash|recovery_hash|email|closed_at)[^)]*\) ON users TO admint_app/);
     assert.match(text,/GRANT UPDATE \(hits, window_start\) ON rate_limits TO admint_app/);
     assert.match(text,/GRANT UPDATE \(started_at, completed_at\) ON ad_views TO admint_app/);
@@ -334,9 +336,11 @@ test('hosted database role updates are limited to required columns', () => {
   assert.match(grants,/REVOKE ALL ON ALL TABLES IN SCHEMA public FROM admint_app/);
   assert.match(grants,/GRANT EXECUTE ON FUNCTION public\.set_user_recovery_hash/);
   assert.match(grants,/GRANT EXECUTE ON FUNCTION public\.close_user_account/);
+  assert.match(grants,/GRANT EXECUTE ON FUNCTION public\.claim_first_admin/);
   assert.match(checks,/GRANT UPDATE ON users, rate_limits, campaigns, ad_views, wallet_challenges, wallets, campaign_reports TO admint_app/);
   assert.match(checks,/db\/migrations\/007_column_level_update_grants\.sql/);
-  assert.match(checks,/has_column_privilege\('admint_app', 'users', 'created_at', 'UPDATE'\)/);
+  assert.match(checks,/has_table_privilege\('admint_app', 'users', 'UPDATE'\)/);
+  assert.match(checks,/has_column_privilege\('admint_app', 'users', 'role', 'UPDATE'\)/);
   assert.match(checks,/has_column_privilege\('admint_app', 'campaigns', 'owner_id', 'UPDATE'\)/);
 });
 
@@ -442,6 +446,7 @@ test('last administrator closure and bootstrap guard are enforced and audited', 
   const page = source('app/account/page.tsx');
   const forms = source('components/account-forms.tsx');
   const script = source('scripts/make-admin.mjs');
+  assert.match(account, /public\.claim_first_admin/);
   assert.match(account, /The last active administrator cannot close this account/);
   assert.match(source('db/migrations/011_secure_credential_mutations.sql'), /pg_advisory_xact_lock\(727002\)/);
   assert.match(page, /canCloseAccount=/);
