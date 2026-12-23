@@ -21,7 +21,7 @@ BEGIN
       EXECUTE format('REVOKE UPDATE (%I) ON public.%I FROM admint_app', column_grant.attname, column_grant.relname);
     END LOOP;
 
-    EXECUTE 'GRANT UPDATE (role) ON users TO admint_app';
+    EXECUTE 'REVOKE UPDATE ON public.users FROM admint_app';
     EXECUTE 'GRANT UPDATE (hits, window_start) ON rate_limits TO admint_app';
     EXECUTE 'GRANT UPDATE (name, message, link, duration_seconds, reward_points, view_limit, views_used, status, approved_at, review_note, revision, submitted_at) ON campaigns TO admint_app';
     EXECUTE 'GRANT UPDATE (started_at, completed_at) ON ad_views TO admint_app';
