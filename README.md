@@ -17,7 +17,7 @@ Needs Node.js 26.x and PostgreSQL 14+.
 ```bash
 npm ci
 export DATABASE_URL=postgres://user:password@localhost:5432/admint
-npm run db:migrate
+MIGRATION_DATABASE_URL="$DATABASE_URL" npm run db:migrate
 npm run dev
 ```
 Open http://localhost:3000. To create the first administrator, sign up, then use the owner connection (never the hosted app-role URL): `MIGRATION_DATABASE_URL="$DATABASE_URL" npm run make-admin -- you@example.com`. The script is single-admin-only and writes an audit event.
