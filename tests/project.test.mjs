@@ -203,9 +203,12 @@ test('rate limit keys are HMAC-protected before database persistence', () => {
   assert.match(privacy, /HMAC-protected account, email, and IP identifiers/);
 });
 
-test('account closure writes an immutable audit event', () => {
+test('account closure delegates to the audited database function', () => {
   const account = source('app/api/account/route.ts');
-  assert.match(account, /account\.close/);
+  const migration = source('db/migrations/011_secure_credential_mutations.sql');
+  assert.match(account, /public\.close_user_account/);
+  assert.match(migration, /'account\.close'/);
+  assert.match(migration, /pg_advisory_xact_lock\(727002\)/);
 });
 
 test('migration runner supports a separate owner connection and always releases its lock', () => {
@@ -293,9 +296,10 @@ test('login session creation is conditional on the password hash remaining curre
 test('password changes and recovery rotate the single-use recovery code in their transaction', () => {
   const account = source('app/api/account/route.ts');
   const recovery = source('app/api/auth/recover/route.ts');
-  assert.match(account, /UPDATE users SET password_hash=\$1 WHERE id=\$2 AND password_hash=\$3/);
+  assert.match(account, /public\.set_user_password_if_current/);
   assert.match(account, /issueRecoveryCode\(user\.id, client\)/);
   assert.match(recovery, /await transaction\(async \(client\)/);
+  assert.match(recovery, /public\.consume_user_recovery_code/);
   assert.match(recovery, /issueRecoveryCode\(user\.id, client\)/);
   assert.match(recovery, /DELETE FROM sessions WHERE user_id=\$1/);
   assert.match(account, /account\.close/);
@@ -478,4 +482,21 @@ test('account current-password verification does not silently truncate input', (
   assert.match(route, /body\.current\.length <= 200 \? body\.current : ''/);
   assert.doesNotMatch(route, /body\.current\.slice\(0, 200\)/);
   assert.match(forms, /name="current" type="password" required maxLength=\{200\}/);
+});
+
+test('credential mutations are encapsulated in restricted SECURITY DEFINER functions', () => {
+  const migration = source('db/migrations/011_secure_credential_mutations.sql');
+  const grants = source('db/deploy/supabase_app_role.sql');
+  const auth = source('lib/auth.ts');
+  for (const name of ['set_user_recovery_hash','set_user_password_if_current','consume_user_recovery_code','close_user_account']) {
+    assert.match(migration, new RegExp(`CREATE OR REPLACE FUNCTION public\\.${name}`));
+    assert.match(migration, /SECURITY DEFINER/);
+    assert.match(migration, /SET search_path = pg_catalog, public/);
+  }
+  assert.match(auth, /public\.set_user_recovery_hash/);
+  assert.match(grants, /GRANT EXECUTE ON FUNCTION public\.set_user_recovery_hash/);
+  assert.match(grants, /GRANT EXECUTE ON FUNCTION public\.close_user_account/);
+  assert.match(grants, /GRANT UPDATE \(role\) ON users TO admint_app/);
+  assert.doesNotMatch(grants, /GRANT UPDATE \([^)]*(?:password_hash|recovery_hash|email|closed_at)[^)]*\) ON users TO admint_app/);
+  assert.match(source('scripts/verify-project.mjs'), /011_secure_credential_mutations\.sql/);
 });
