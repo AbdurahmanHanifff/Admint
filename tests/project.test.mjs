@@ -27,8 +27,8 @@ test('baseline response security headers include restrictive CSP directives', ()
 
 
 test('local Node runtime matches the CI Node major version', () => {
-  assert.equal(source('.nvmrc').trim(),'22');
-  assert.equal(pkg.engines.node,'22.x');
+  assert.equal(source('.nvmrc').trim() ,'26');
+  assert.equal(pkg.engines.node,'26.x');
 });
 
 test('README states the app is test mode with no payouts', () => { const readme = source('README.md'); assert.match(readme,/test mode/i); assert.match(readme,/does not.*send cryptocurrency/i); });
@@ -120,7 +120,7 @@ test('health endpoint reports unavailable database status as 503 without caching
 });
 
 test('runtime and framework dependencies are pinned to security-patched versions', () => {
-  assert.equal(pkg.engines.node, '22.x');
+  assert.equal(pkg.engines.node, '26.x');
   assert.equal(pkg.dependencies.next, '16.5.3');
   assert.equal(pkg.dependencies.react, '19.3.1');
   assert.equal(pkg.dependencies['react-dom'], '19.3.1');
@@ -181,7 +181,7 @@ test('hosted database grants avoid unnecessary destructive permissions', () => {
 
 test('documentation does not advertise the removed insecure production cookie override', () => {
   assert.doesNotMatch(source('.env.example'), /INSECURE_COOKIES/);
-  assert.match(source('README.md'), /Node\.js 22\.x/);
+  assert.match(source('README.md'), /Node\.js 26\.x/);
 });
 
 test('GitHub Actions use current major actions and a pinned PostgreSQL patch release', () => {
