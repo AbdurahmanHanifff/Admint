@@ -7,7 +7,7 @@ import { db } from './db';
 export type Role = 'viewer' | 'advertiser' | 'admin';
 export type User = { id: string; email: string; role: Role };
 
-const COOKIE = 'admint_session';
+const COOKIE = process.env.NODE_ENV === 'production' ? '__Host-admint_session' : 'admint_session';
 const MAX_AGE = 60 * 60 * 24 * 7;
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 const derive = (password: string, salt: Buffer) =>
@@ -20,9 +20,11 @@ export async function hashPassword(password: string) {
 
 export async function checkPassword(password: string, stored: string) {
   const [salt, hash] = stored.split(':');
-  const expected = Buffer.from(hash ?? '', 'hex');
+  // Fail closed on malformed/legacy database values instead of deriving with an attacker-controlled salt.
+  if (!/^[0-9a-f]{32}$/i.test(salt ?? '') || !/^[0-9a-f]{128}$/i.test(hash ?? '')) return false;
+  const expected = Buffer.from(hash, 'hex');
   const actual = await derive(password, Buffer.from(salt, 'hex'));
-  return expected.length === actual.length && timingSafeEqual(actual, expected);
+  return timingSafeEqual(actual, expected);
 }
 
 async function removeExpired() {
@@ -31,7 +33,8 @@ async function removeExpired() {
     await db().query("DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'");
     await db().query("DELETE FROM wallet_challenges WHERE expires_at < now() - interval '1 day'");
   } catch (error) {
-    console.error('cleanup failed', (error as Error).message);
+    const detail = error as Error & { code?: string };
+    console.error('cleanup failed', detail.code ?? detail.name ?? 'unknown');
   }
 }
 
@@ -42,7 +45,7 @@ export async function startSession(userId: string) {
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production' && process.env.INSECURE_COOKIES !== '1',
+    secure: process.env.NODE_ENV === 'production',
     path: '/',
     maxAge: MAX_AGE,
   });
@@ -51,8 +54,12 @@ export async function startSession(userId: string) {
 export async function endSession() {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
-  if (token) await db().query('DELETE FROM sessions WHERE token_hash=$1', [sha256(token)]);
-  jar.delete(COOKIE);
+  try {
+    if (token) await db().query('DELETE FROM sessions WHERE token_hash=$1', [sha256(token)]);
+  } finally {
+    // Clear the browser cookie even when database revocation fails.
+    jar.set(COOKIE, '', {\n      httpOnly: true,\n      sameSite: 'lax',\n      secure: process.env.NODE_ENV === 'production',\n      path: '/',\n      maxAge: 0,\n    });
+  }
 }
 
 // Cached per request: the header and the page both ask.
