@@ -366,3 +366,29 @@ test('public schema migration protects existing objects, default ACLs and runtim
   assert.match(roleTest, /rolinherit/);
   assert.match(source('scripts/verify-project.mjs'), /db\/migrations\/008_harden_public_schema\.sql/);
 });
+
+test('production origin configuration fails closed without an explicit HTTPS origin', () => {
+  const api = source('lib/api.ts');
+  assert.match(api, /NODE_ENV === 'production' && !process\.env\.APP_ORIGIN/);
+  assert.match(api, /configured\?\.protocol !== 'https:'/);
+  assert.match(source('docs/DEPLOY.md'), /exact public HTTPS origin \(required for production API writes\)/);
+});
+
+test('campaign form serializes numeric controls as JSON numbers', () => {
+  const form = source('components/campaign-form.tsx');
+  assert.match(form, /durationSeconds: Number\(fields\.durationSeconds\)/);
+  assert.match(form, /rewardPoints: Number\(fields\.rewardPoints\)/);
+  assert.match(form, /viewLimit: Number\(fields\.viewLimit\)/);
+});
+
+test('runtime database role is non-inheriting, non-bypass and login-enabled', () => {
+  const migration = source('db/migrations/008_harden_public_schema.sql');
+  const grants = source('db/deploy/supabase_app_role.sql');
+  const testScript = source('scripts/test-app-role.sh');
+  for (const content of [migration, grants]) {
+    assert.match(content, /LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT/);
+  }
+  assert.match(testScript, /NOT rolcanlogin/);
+  assert.match(testScript, /pg_auth_members/);
+  assert.match(testScript, /has_schema_privilege\('anon', 'public', 'CREATE'\)/);
+});
