@@ -275,7 +275,7 @@ test('network reward cap is prechecked before viewing and atomically enforced at
 test('trusted proxy IP header is opt-in and documented', () => {
   const api = source('lib/api.ts');
   assert.ok(api.includes('process.env.CLIENT_IP_HEADER'));
-  assert.ok(source('docs/THREAT_MODEL.md').includes('trusted reverse proxy'));
+  assert.ok(source('docs/THREAT_MODEL.md').includes('reverse proxy that overwrites'));
 });
 
 test('login session creation is conditional on the password hash remaining current', () => {
