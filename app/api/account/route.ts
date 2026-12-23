@@ -39,8 +39,17 @@ export const POST = post(async (body) => {
     return { message: 'This account is now the admin.' };
   }
   if (action === 'close') {
-    // The ledger is append-only, so the account is anonymised rather than deleted.
+    // Preserve an active administrator so the prototype cannot be left without moderation access.
     await transaction(async (client) => {
+      if (user.role === 'admin') {
+        await client.query('SELECT pg_advisory_xact_lock(727002)');
+        const successor = await client.query(
+          "SELECT 1 FROM users WHERE role='admin' AND closed_at IS NULL AND id<>$1 LIMIT 1",
+          [user.id],
+        );
+        if (!successor.rowCount) throw new ApiError(409, 'The last active administrator cannot close this account.');
+      }
+      // The ledger is append-only, so the account is pseudonymized rather than deleted.
       await client.query("INSERT INTO audit_events (actor_id, action) VALUES ($1,'account.close')", [user.id]);
       await client.query(
         "UPDATE users SET email = 'closed-' || id || '@invalid', password_hash='00:00', recovery_hash=NULL, closed_at=now() WHERE id=$1",
