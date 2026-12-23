@@ -27,6 +27,7 @@ psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE ON users, rate_limit
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE (created_at) ON users TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/007_column_level_update_grants.sql
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/008_harden_public_schema.sql
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/009_column_level_user_select.sql
 # Verify that objects created after migration 008 do not regain browser/PUBLIC default ACLs.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE public.admint_default_acl_test (id integer);
@@ -80,6 +81,16 @@ BEGIN
      OR has_table_privilege('anon', 'campaigns', 'SELECT')
      OR has_table_privilege('authenticated', 'campaigns', 'SELECT') THEN
     RAISE EXCEPTION 'browser-facing Supabase roles must not access application tables directly';
+  END IF;
+  IF has_table_privilege('admint_app', 'users', 'SELECT')
+     OR has_column_privilege('admint_app', 'users', 'recovery_hash', 'SELECT')
+     OR has_column_privilege('admint_app', 'users', 'created_at', 'SELECT')
+     OR NOT has_column_privilege('admint_app', 'users', 'id', 'SELECT')
+     OR NOT has_column_privilege('admint_app', 'users', 'email', 'SELECT')
+     OR NOT has_column_privilege('admint_app', 'users', 'role', 'SELECT')
+     OR NOT has_column_privilege('admint_app', 'users', 'password_hash', 'SELECT')
+     OR NOT has_column_privilege('admint_app', 'users', 'closed_at', 'SELECT') THEN
+    RAISE EXCEPTION 'app role user reads must be restricted to the required column allowlist';
   END IF;
   IF has_table_privilege('admint_app', 'users', 'DELETE')
      OR has_table_privilege('admint_app', 'campaigns', 'DELETE')
