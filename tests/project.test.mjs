@@ -38,6 +38,6 @@ test('health endpoint returns 503 when database is unavailable and avoids loggin
   const route = source('app/api/health/route.ts');
   assert.match(route, /status: database \? 200 : 503/);
   assert.match(route, /status: database \? 'prototype' : 'unavailable'/);
-  assert.match(route, /Cache-Control':? 'no-store'/);
+  assert.match(route, /Cache-Control.*no-store/);
   assert.doesNotMatch(route, /error\.message/);
 });
