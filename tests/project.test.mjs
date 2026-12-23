@@ -33,3 +33,11 @@ test('local Node runtime matches the CI Node major version', () => {
 
 test('README states the app is test mode with no payouts', () => { const readme = source('README.md'); assert.match(readme,/test mode/i); assert.match(readme,/does not.*send cryptocurrency/i); });
 test('wallet UI signs messages only and never sends transactions', () => { const wallet = source('components/wallet-connect.tsx'); assert.match(wallet,/personal_sign/); assert.doesNotMatch(wallet,/eth_sendTransaction|eth_signTransaction|eth_signTypedData/); });
+
+
+test('admin preview is explicitly labeled public and demo-only', () => {
+  const page = source('app/admin/page.tsx');
+  assert.match(page,/Admin preview · No authentication/);
+  assert.match(page,/Do not treat it as a protected admin console/);
+  assert.match(page,/no real administrative controls/);
+});
