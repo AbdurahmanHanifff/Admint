@@ -35,11 +35,16 @@ function checkOrigin(request: Request) {
   if (!origin || !URL.canParse(origin)) throw new ApiError(403, 'Cross-origin request refused.');
   let expectedOrigin: string;
   try {
-    expectedOrigin = process.env.APP_ORIGIN
-      ? new URL(process.env.APP_ORIGIN).origin
-      : new URL(request.url).origin;
+    if (process.env.NODE_ENV === 'production' && !process.env.APP_ORIGIN) {
+      throw new Error('APP_ORIGIN is required in production');
+    }
+    const configured = process.env.APP_ORIGIN ? new URL(process.env.APP_ORIGIN) : null;
+    if (process.env.NODE_ENV === 'production' && configured?.protocol !== 'https:') {
+      throw new Error('APP_ORIGIN must use HTTPS in production');
+    }
+    expectedOrigin = configured ? configured.origin : new URL(request.url).origin;
   } catch {
-    throw new ApiError(403, 'Cross-origin request refused.');
+    throw new ApiError(503, 'Secure application origin is not configured.');
   }
   if (new URL(origin).origin !== expectedOrigin) throw new ApiError(403, 'Cross-origin request refused.');
 }
