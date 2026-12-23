@@ -193,6 +193,6 @@ test('reports need a real view; admin sees them; pages carry a script nonce', as
   const response = await fetch(`${BASE}/login`);
   const nonce = response.headers.get('content-security-policy').match(/'nonce-([^']+)'/)[1];
   assert.doesNotMatch(response.headers.get('content-security-policy'), /script-src[^;]*unsafe-inline/);
-  const scripts = (await response.text()).match(/<script[^>]*>/g);
+  const scripts = (await response.text()).match(/<script[^>]*>/gi);
   assert.ok(scripts.length && scripts.every((s) => s.includes(`nonce="${nonce}"`)), 'every script has the nonce');
 });
