@@ -1,7 +1,7 @@
 # AdMint Prototype Threat Model
 
 ## Scope and status
-This threat model covers the demo repository and the planned reward marketplace. The UI is a prototype; the API, payment rails, real ledger, authentication and ad-serving system are not implemented. Treat every browser-originated value as untrusted.
+This threat model covers the test-mode app and the planned reward marketplace. Accounts, sessions, the test-point ledger, campaign review and wallet verification are implemented. Payment rails, redeemable balances, an ad provider and payouts are not. Treat every browser-originated value as untrusted.
 
 ## Assets to protect before launch
 - Advertiser deposits, budgets and campaign balances

@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import pg from 'pg';
+import { connectionConfig } from '../lib/db-config.mjs';
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const db = new pg.Client(connectionConfig());
 await db.connect();
 await db.query('SELECT pg_advisory_lock(727001)');
 await db.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY)');

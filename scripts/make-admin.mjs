@@ -1,7 +1,8 @@
 import pg from 'pg';
+import { connectionConfig } from '../lib/db-config.mjs';
 const email = process.argv[2]?.trim().toLowerCase();
 if (!email || !process.env.DATABASE_URL) throw new Error('Usage: DATABASE_URL=... npm run make-admin -- you@example.com');
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const db = new pg.Client(connectionConfig());
 await db.connect();
 const r = await db.query("UPDATE users SET role='admin' WHERE email=$1", [email]);
 await db.end();

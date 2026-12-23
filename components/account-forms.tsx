@@ -16,7 +16,7 @@ export default function AccountForms({ canClaimAdmin }: { canClaimAdmin: boolean
       form.reset();
       if (result.closed) window.location.assign('/');
       else if (action === 'admin') window.location.assign('/admin');
-      else setStatus({ action, text: result.recoveryCode ? `New recovery code (save it now): ${result.recoveryCode}` : (result.message ?? 'Done.') });
+      else setStatus({ action, text: [result.message, result.recoveryCode && `New recovery code (save it now): ${result.recoveryCode}`].filter(Boolean).join(' ') || 'Done.' });
     } catch (e) {
       setStatus({ action, text: (e as Error).message });
     }

@@ -33,3 +33,17 @@ test('local Node runtime matches the CI Node major version', () => {
 
 test('README states the app is test mode with no payouts', () => { const readme = source('README.md'); assert.match(readme,/test mode/i); assert.match(readme,/does not.*send cryptocurrency/i); });
 test('wallet UI signs messages only and never sends transactions', () => { const wallet = source('components/wallet-connect.tsx'); assert.match(wallet,/personal_sign/); assert.doesNotMatch(wallet,/eth_sendTransaction|eth_signTransaction|eth_signTypedData/); });
+
+test('remote databases get verified TLS and a certificate authority is never dropped', async () => {
+  const { connectionConfig } = await import('../lib/db-config.mjs');
+  const config = (DATABASE_URL, extra = {}) => connectionConfig({ DATABASE_URL, ...extra });
+  assert.equal(config('postgres://u:p@localhost:5432/db').ssl, undefined);
+  assert.deepEqual(config('postgres://u:p@db.example.com/db').ssl, {});
+  assert.equal(config('postgres://u:p@db.example.com/db?sslmode=disable').ssl, undefined);
+  assert.equal(config('postgres://u:p@db.example.com/db', { PGSSLMODE: 'disable' }).ssl, undefined);
+  assert.equal(config('postgres://u:p@%2Fvar%2Frun%2Fpostgresql/db').ssl, undefined);
+  assert.equal(config('postgres://u:p@/db?host=/var/run/postgresql').ssl, undefined);
+  const withCa = config('postgres://u:p@db.example.com/db?sslmode=require', { DATABASE_CA: 'PEM' });
+  assert.deepEqual(withCa.ssl, { ca: 'PEM' });
+  assert.doesNotMatch(withCa.connectionString, /sslmode/);
+});

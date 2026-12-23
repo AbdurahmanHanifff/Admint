@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import type { PoolClient } from 'pg';
 import { currentUser, type Role, type User } from './auth';
 import { db } from './db';
 
@@ -8,8 +9,8 @@ export class ApiError extends Error {
   }
 }
 
-export async function rateLimit(key: string, limit: number, windowSeconds: number) {
-  const result = await db().query<{ hits: number }>(
+export async function rateLimit(key: string, limit: number, windowSeconds: number, client: Pick<PoolClient, 'query'> = db()) {
+  const result = await client.query<{ hits: number }>(
     `INSERT INTO rate_limits AS r VALUES ($1, 1, now())
      ON CONFLICT (key) DO UPDATE SET
        hits = CASE WHEN r.window_start < now() - make_interval(secs => $2) THEN 1 ELSE r.hits + 1 END,
@@ -29,13 +30,31 @@ function checkOrigin(request: Request) {
 
 type Body = Record<string, unknown>;
 
+const MAX_BODY = 10_000;
+
+/** Stops reading as soon as the body is too big, whatever Content-Length claims. */
+async function readBody(request: Request) {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY) {
+      await reader.cancel();
+      throw new ApiError(413, 'Request too large.');
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 export function post(handler: (body: Body, request: Request) => Promise<object>) {
   return async (request: Request) => {
     try {
       checkOrigin(request);
-      if (Number(request.headers.get('content-length')) > 10_000) throw new ApiError(413, 'Request too large.');
-      const text = await request.text();
-      if (text.length > 10_000) throw new ApiError(413, 'Request too large.');
+      const text = await readBody(request);
       let body: unknown;
       try {
         body = JSON.parse(text || '{}');
@@ -78,9 +97,13 @@ export function uuid(body: Body, field: string) {
   return value;
 }
 
-/** The client address, only where the host sets the header itself (so it cannot be spoofed). */
+/**
+ * The client address, only from a header the host sets itself (so it cannot be spoofed).
+ * Behind another trusted proxy, name its header in CLIENT_IP_HEADER.
+ */
 export function clientIp(request: Request) {
-  return process.env.VERCEL ? (request.headers.get('x-vercel-forwarded-for') ?? 'unknown') : 'local';
+  const header = process.env.VERCEL ? 'x-vercel-forwarded-for' : process.env.CLIENT_IP_HEADER;
+  return header ? (request.headers.get(header) ?? 'unknown') : 'local';
 }
 
 export function newPassword(body: Body, field = 'password') {

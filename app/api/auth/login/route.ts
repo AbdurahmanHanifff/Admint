@@ -15,6 +15,6 @@ export const POST = post(async (body, request) => {
   const user = (await db().query('SELECT id, password_hash, role FROM users WHERE email=$1', [email])).rows[0];
   const matches = await checkPassword(password, user?.password_hash ?? (await dummy));
   if (!user || !matches) throw new ApiError(401, 'Wrong email or password.');
-  await startSession(user.id);
+  if (!(await startSession(user.id, user.password_hash))) throw new ApiError(401, 'Wrong email or password.');
   return { role: user.role as string };
 });

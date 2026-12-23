@@ -23,6 +23,6 @@ export async function GET() {
       productionReady: false,
       readiness: 'not_ready',
     },
-    { headers: { 'Cache-Control': 'no-store' } },
+    { status: database ? 200 : 503, headers: { 'Cache-Control': 'no-store' } },
   );
 }

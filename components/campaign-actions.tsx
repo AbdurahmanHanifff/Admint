@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { send } from '../lib/client';
 
-export default function CampaignActions({ id, actions }: { id: string; actions: string[] }) {
+export default function CampaignActions({ id, name, revision, actions }: { id: string; name: string; revision?: number; actions: string[] }) {
   const router = useRouter();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -16,7 +16,7 @@ export default function CampaignActions({ id, actions }: { id: string; actions: 
     }
     setBusy(true);
     try {
-      await send('/api/campaigns/status', { id, action, reason });
+      await send('/api/campaigns/status', { id, action, reason, revision });
       router.refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -25,7 +25,7 @@ export default function CampaignActions({ id, actions }: { id: string; actions: 
   }
   return (
     <p>
-      {actions.map((a) => <button key={a} disabled={busy} className={`button ${a === 'reject' || a === 'pause' || a === 'takedown' ? 'secondary' : ''}`} onClick={() => run(a)}>{a[0].toUpperCase() + a.slice(1)}</button>)}
+      {actions.map((a) => <button key={a} disabled={busy} className={`button ${a === 'reject' || a === 'pause' || a === 'takedown' ? 'secondary' : ''}`} onClick={() => run(a)} aria-label={`${a[0].toUpperCase() + a.slice(1)} ${name}`}>{a[0].toUpperCase() + a.slice(1)}</button>)}
       {error && <span className="error" role="alert"> {error}</span>}
     </p>
   );

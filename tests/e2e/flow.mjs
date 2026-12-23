@@ -74,12 +74,12 @@ test('campaign review: only an admin approves', async () => {
   campaignId = (await advertiser('/api/campaigns', draft)).body.id;
   assert.equal((await viewer('/api/views/start', { campaignId })).status, 409);
   assert.equal((await advertiser('/api/campaigns/status', { id: campaignId, action: 'submit' })).status, 200);
-  assert.equal((await advertiser('/api/campaigns/status', { id: campaignId, action: 'approve' })).status, 403);
+  assert.equal((await advertiser('/api/campaigns/status', { id: campaignId, action: 'approve', revision: 1 })).status, 403);
   assert.equal((await viewer('/admin')).status, 404);
   const queue = await admin('/admin');
   assert.ok(queue.body.includes('Launch'));
   assert.ok(!queue.body.includes('<script>alert(1)'), 'message must be escaped');
-  assert.equal((await admin('/api/campaigns/status', { id: campaignId, action: 'approve' })).status, 200);
+  assert.equal((await admin('/api/campaigns/status', { id: campaignId, action: 'approve', revision: 1 })).status, 200);
 });
 
 test('rewards: server enforces time, single claim, ownership and view limit', async () => {
@@ -158,7 +158,7 @@ test('regressions: closure ends all sessions, takedown works, bad input is not a
 
   const live = (await advertiser('/api/campaigns', draft)).body.id;
   await advertiser('/api/campaigns/status', { id: live, action: 'submit' });
-  await admin('/api/campaigns/status', { id: live, action: 'approve' });
+  await admin('/api/campaigns/status', { id: live, action: 'approve', revision: 1 });
   assert.equal((await advertiser('/api/campaigns/status', { id: live, action: 'takedown', reason: 'x' })).status, 403);
   assert.equal((await admin('/api/campaigns/status', { id: live, action: 'takedown' })).status, 400, 'reason required');
   assert.equal((await admin('/api/campaigns/status', { id: live, action: 'takedown', reason: 'Misleading claim' })).status, 200);
@@ -182,7 +182,7 @@ test('reports need a real view; admin sees them; pages carry a script nonce', as
   await db.query('DELETE FROM rate_limits');
   const id = (await advertiser('/api/campaigns', { ...draft, viewLimit: 5 })).body.id;
   await advertiser('/api/campaigns/status', { id, action: 'submit' });
-  await admin('/api/campaigns/status', { id, action: 'approve' });
+  await admin('/api/campaigns/status', { id, action: 'approve', revision: 1 });
   assert.equal((await viewer('/api/campaigns/report', { id, reason: 'Scam' })).status, 409, 'never opened');
   await viewer('/api/views/start', { campaignId: id });
   assert.equal((await viewer('/api/campaigns/report', { id, reason: 'Looks like a scam' })).status, 200);
@@ -204,7 +204,7 @@ test('two ads cannot be watched in the same seconds', async () => {
   for (let i = 0; i < 2; i++) {
     const id = (await advertiser('/api/campaigns', { ...draft, viewLimit: 5 })).body.id;
     await advertiser('/api/campaigns/status', { id, action: 'submit' });
-    await admin('/api/campaigns/status', { id, action: 'approve' });
+    await admin('/api/campaigns/status', { id, action: 'approve', revision: 1 });
     ids.push((await watcher('/api/views/start', { campaignId: id })).body.viewId);
   }
   await rewind(ids[0]);
@@ -214,4 +214,39 @@ test('two ads cannot be watched in the same seconds', async () => {
   // Once a full viewing time has passed since that reward, the second one counts.
   await db.query("UPDATE ad_views SET completed_at = completed_at - interval '1 minute' WHERE id = ANY($1) AND completed_at IS NOT NULL", [ids]);
   assert.equal((await watcher('/api/views/complete', { viewId: ids[both.findIndex((r) => r.status !== 200)] })).status, 200);
+});
+
+test('a stale review page cannot approve a resubmission, and the queue is capped per advertiser', async () => {
+  await db.query('DELETE FROM rate_limits');
+  const owner = await account('queue', 'advertiser');
+  const make = async () => (await owner('/api/campaigns', draft)).body.id;
+  const act = (who, id, action, extra = {}) => who('/api/campaigns/status', { id, action, ...extra });
+  const id = await make();
+  await act(owner, id, 'submit');
+  await act(admin, id, 'reject', { revision: 1, reason: 'Fix it' });
+  await act(owner, id, 'revise');
+  await owner('/api/campaigns', { ...draft, id, message: 'changed' });
+  await act(owner, id, 'submit');
+  assert.equal((await act(admin, id, 'approve')).status, 400, 'revision required');
+  assert.equal((await act(admin, id, 'approve', { revision: 1 })).status, 409, 'stale');
+  assert.equal((await act(admin, id, 'approve', { revision: 2 })).status, 200);
+  const ids = [];
+  for (let i = 0; i < 7; i++) ids.push(await make());
+  const statuses = (await Promise.all(ids.map((x) => act(owner, x, 'submit')))).map((r) => r.status);
+  assert.equal(statuses.filter((x) => x === 200).length, 5);
+});
+
+test('password change replaces the recovery code; bad links and huge bodies are refused', async () => {
+  await db.query('DELETE FROM rate_limits');
+  const email = `pw-${run}@example.test`;
+  const user = client();
+  const { recoveryCode } = (await user('/api/auth/signup', { email, password: 'correct-horse-battery' })).body;
+  const changed = await user('/api/account', { action: 'password', current: 'correct-horse-battery', password: 'another-good-password' });
+  assert.equal(changed.status, 200);
+  assert.notEqual(changed.body.recoveryCode, recoveryCode);
+  const reset = (code) => client()('/api/auth/recover', { email, code, password: 'a-brand-new-password' });
+  assert.equal((await reset(recoveryCode)).status, 401);
+  assert.equal((await reset(changed.body.recoveryCode)).status, 200);
+  assert.equal((await advertiser('/api/campaigns', { ...draft, link: 'https://good.example@evil.example/' })).status, 400);
+  assert.equal((await client()('/api/auth/login', { email, password: 'x'.repeat(20_000) })).status, 413);
 });

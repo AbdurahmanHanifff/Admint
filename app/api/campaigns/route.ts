@@ -6,6 +6,8 @@ export const POST = post(async (body) => {
   await rateLimit(`campaign:${user.id}`, 30, 3600);
   const link = typeof body.link === 'string' && body.link.trim() ? text(body, 'link', 300) : null;
   if (link && !(link.startsWith('https://') && URL.canParse(link))) throw new ApiError(400, 'Link must start with https://');
+  // "https://trusted.example@other.example" looks like one site and opens another.
+  if (link && (new URL(link).username || new URL(link).password)) throw new ApiError(400, 'Link cannot contain a username or password.');
   const values = [text(body, 'name', 80), text(body, 'message', 500), link,
     integer(body, 'durationSeconds', 5, 120), integer(body, 'rewardPoints', 1, 100), integer(body, 'viewLimit', 1, 100000)];
   if (body.id) {
