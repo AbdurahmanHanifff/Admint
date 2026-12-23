@@ -23,7 +23,7 @@ npm run dev
 Open http://localhost:3000. To make an admin, sign up, then run `npm run make-admin -- you@example.com`.
 
 ## Deploying a test instance
-Set `DATABASE_URL` and `APP_ORIGIN` on the host and run `npm run db:migrate` once. Use TLS to the database.
+Set the restricted `admint_app` `DATABASE_URL` and `APP_ORIGIN` on the host. Run migrations separately with a database-owner connection (`MIGRATION_DATABASE_URL=... npm run db:migrate`); never store the owner connection in the hosted app's runtime environment. Use TLS to the database.
 
 ## Checks
 ```bash
