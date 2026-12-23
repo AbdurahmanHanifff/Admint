@@ -14,7 +14,7 @@ export default async function Account() {
     <div className="narrow">
       <h1>Account</h1>
       <p>{user.email} · {user.role}</p>
-      <AccountForms canClaimAdmin={activeAdmins === 0 && Boolean(process.env.ADMIN_SETUP_CODE)} canCloseAccount={user.role !== 'admin' || activeAdmins > 1} />
+      <AccountForms canCloseAccount={user.role !== 'admin' || activeAdmins > 1} />
     </div>
   );
 }
