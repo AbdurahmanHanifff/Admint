@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { send } from '../lib/client';
 
-export default function AccountForms({ canClaimAdmin, canCloseAccount }: { canClaimAdmin: boolean; canCloseAccount: boolean }) {
+export default function AccountForms({ canCloseAccount }: { canCloseAccount: boolean }) {
   const [status, setStatus] = useState({ action: '', text: '' });
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>, action: string) {
@@ -15,7 +15,6 @@ export default function AccountForms({ canClaimAdmin, canCloseAccount }: { canCl
       const result = await send<{ message?: string; recoveryCode?: string; closed?: boolean }>('/api/account', { action, ...Object.fromEntries(new FormData(form)) });
       form.reset();
       if (result.closed) window.location.assign('/');
-      else if (action === 'admin') window.location.assign('/admin');
       else setStatus({ action, text: result.recoveryCode ? `New recovery code (save it now): ${result.recoveryCode}` : (result.message ?? 'Done.') });
     } catch (e) {
       setStatus({ action, text: (e as Error).message });
@@ -40,17 +39,6 @@ export default function AccountForms({ canClaimAdmin, canCloseAccount }: { canCl
         <form method="post" onSubmit={(e) => submit(e, 'recovery')}>{current}<button className="button" disabled={busy}>Create code</button></form>
         {note('recovery')}
       </section>
-      {canClaimAdmin && (
-        <section className="panel">
-          <h2>First-time admin setup</h2>
-          <form method="post" onSubmit={(e) => submit(e, 'admin')}>
-            {current}
-            <label>Setup code<input name="code" required autoComplete="off" /></label>
-            <button className="button" disabled={busy}>Make this account admin</button>
-          </form>
-        {note('admin')}
-        </section>
-      )}
       <section className="panel">
         <h2>Close account</h2>
         {canCloseAccount ? (
