@@ -5,7 +5,7 @@ GRANT USAGE ON SCHEMA public TO admint_app;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC, anon, authenticated, admint_app;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon, authenticated, admint_app;
-REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC, anon, authenticated, admint_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated, admint_app;
@@ -69,7 +69,7 @@ $$;
 
 GRANT INSERT (email, password_hash, role) ON users TO admint_app;
 GRANT SELECT (id, email, role, password_hash, closed_at) ON users TO admint_app;
-GRANT UPDATE (email, password_hash, recovery_hash, role, closed_at) ON users TO admint_app;
+GRANT UPDATE (role) ON users TO admint_app;
 DROP POLICY IF EXISTS app_access ON users;
 CREATE POLICY app_access ON users TO admint_app USING (true) WITH CHECK (true);
 
@@ -119,6 +119,10 @@ DROP POLICY IF EXISTS app_access ON audit_events;
 CREATE POLICY app_access ON audit_events TO admint_app USING (true) WITH CHECK (true);
 
 REVOKE EXECUTE ON FUNCTION reject_mutation() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.set_user_recovery_hash(uuid, text) TO admint_app;
+GRANT EXECUTE ON FUNCTION public.set_user_password_if_current(uuid, text, text) TO admint_app;
+GRANT EXECUTE ON FUNCTION public.consume_user_recovery_code(text, text, text) TO admint_app;
+GRANT EXECUTE ON FUNCTION public.close_user_account(uuid) TO admint_app;
 REVOKE ALL ON campaign_reports FROM anon, authenticated;
 GRANT SELECT ON campaign_reports TO admint_app;
 GRANT INSERT (campaign_id, user_id, reason) ON campaign_reports TO admint_app;
