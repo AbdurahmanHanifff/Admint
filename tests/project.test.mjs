@@ -243,3 +243,32 @@ test('every discovered API POST entry point uses the shared bounded, origin-chec
     }
   }
 });
+
+test('campaign moderation uses revisions and caps pending review queue', () => {
+  const route = source('app/api/campaigns/status/route.ts');
+  const admin = source('app/admin/page.tsx');
+  const rules = source('lib/rules.ts');
+  assert.ok(route.includes('revision=$9'));
+  assert.ok(route.includes('PENDING_REVIEW_CAP'));
+  assert.ok(route.includes('FOR UPDATE'));
+  assert.ok(admin.includes('coalesce(c.submitted_at, c.created_at)'));
+  assert.ok(source('components/campaign-actions.tsx').includes('revision'));
+  assert.ok(rules.includes('PENDING_REVIEW_CAP = 5'));
+  assert.ok(source('db/migrations/006_review_revision.sql').includes('ADD COLUMN revision integer'));
+});
+
+test('network reward cap is prechecked before viewing and atomically enforced at claim', () => {
+  const start = source('app/api/views/start/route.ts');
+  const complete = source('app/api/views/complete/route.ts');
+  const rules = source('lib/rules.ts');
+  assert.ok(start.includes('earn-ip:'));
+  assert.ok(start.includes('EARN_PER_ADDRESS'));
+  assert.ok(complete.includes('EARN_PER_ADDRESS, 86400, client'));
+  assert.ok(rules.includes('EARN_PER_ADDRESS = 200'));
+});
+
+test('trusted proxy IP header is opt-in and documented', () => {
+  const api = source('lib/api.ts');
+  assert.ok(api.includes('process.env.CLIENT_IP_HEADER'));
+  assert.ok(source('docs/THREAT_MODEL.md').includes('trusted reverse proxy'));
+});
