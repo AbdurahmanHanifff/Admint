@@ -150,3 +150,13 @@ test('CSP grants inline style tags by nonce instead of unsafe-inline', () => {
   assert.match(proxy, /style-src 'self' 'nonce-\$\{nonce\}'/);
   assert.doesNotMatch(proxy, /style-src[^\n]*unsafe-inline/);
 });
+
+test('API request parsing enforces a streaming byte limit and avoids raw error logging', () => {
+  const api = source('lib/api.ts');
+  assert.match(api, /const MAX_BODY_BYTES = 10_000/);
+  assert.match(api, /request\.body\.getReader\(\)/);
+  assert.match(api, /total > MAX_BODY_BYTES/);
+  assert.match(api, /new TextDecoder\('utf-8', \{ fatal: true \}\)/);
+  assert.match(api, /api request failed', detail\.code \?\? detail\.name/);
+  assert.doesNotMatch(api, /console\.error\(error\)/);
+});
