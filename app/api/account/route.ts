@@ -1,6 +1,5 @@
-import { timingSafeEqual } from 'node:crypto';
 import { ApiError, newPassword, post, rateLimit, requireUser, text } from '../../../lib/api';
-import { checkPassword, endSession, hashCode, hashPassword, issueRecoveryCode, startSession } from '../../../lib/auth';
+import { checkPassword, endSession, hashPassword, issueRecoveryCode, startSession } from '../../../lib/auth';
 import { db, transaction } from '../../../lib/db';
 
 export const POST = post(async (body) => {
@@ -28,18 +27,6 @@ export const POST = post(async (body) => {
     return { message: 'Password changed. Other devices were signed out.', recoveryCode };
   }
   if (action === 'recovery') return { recoveryCode: await issueRecoveryCode(user.id) };
-  if (action === 'admin') {
-    // First-admin setup only: needs the server's secret, and stops working once an admin exists.
-    const secret = process.env.ADMIN_SETUP_CODE ?? '';
-    const given = text(body, 'code', 100);
-    if (secret.length < 20 || !timingSafeEqual(Buffer.from(hashCode(given)), Buffer.from(hashCode(secret)))) throw new ApiError(403, 'That code is not valid.');
-    const claimed = await transaction(async (client) => client.query<{ claimed: boolean }>(
-      'SELECT public.claim_first_admin($1) AS claimed',
-      [user.id],
-    ));
-    if (!claimed.rows[0]?.claimed) throw new ApiError(409, 'An administrator already exists or this account is no longer eligible.');
-    return { message: 'This account is now the admin.' };
-  }
   if (action === 'close') {
     // A security-definer database function performs the full closure and last-admin check atomically.
     const result = await transaction(async (client) => client.query<{ closed: boolean }>(
