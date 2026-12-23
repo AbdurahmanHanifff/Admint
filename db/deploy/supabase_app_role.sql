@@ -4,7 +4,6 @@ GRANT USAGE ON SCHEMA public TO admint_app;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
 -- Reset any previous broad grants before applying the documented application permissions.
 DO $$
-DO $
 DECLARE
   column_grant record;
 BEGIN
@@ -21,7 +20,7 @@ BEGIN
     EXECUTE format('REVOKE UPDATE (%I) ON public.%I FROM admint_app', column_grant.attname, column_grant.relname);
   END LOOP;
 END
-$;
+$$;
 
 GRANT SELECT, INSERT ON users TO admint_app;
 GRANT UPDATE (email, password_hash, recovery_hash, role, closed_at) ON users TO admint_app;
