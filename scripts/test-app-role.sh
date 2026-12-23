@@ -61,11 +61,12 @@ BEGIN
     RAISE EXCEPTION 'new public functions must not inherit PUBLIC/browser/runtime execution grants';
   END IF;
 END
-$$;
+$;
 DROP FUNCTION public.admint_default_acl_function();
 DROP SEQUENCE public.admint_default_acl_sequence;
 DROP TABLE public.admint_default_acl_test;
 SQL
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;
 SET LOCAL ROLE admint_app;
 DO $test$
@@ -88,6 +89,7 @@ BEGIN
 END
 $test$;
 ROLLBACK;
+SQL
 # Re-running the grants script must remain idempotent and preserve column-level rights.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/deploy/supabase_app_role.sql
 
