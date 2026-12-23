@@ -513,7 +513,8 @@ test('credential mutations are encapsulated in restricted SECURITY DEFINER funct
   assert.match(auth, /public\.set_user_recovery_hash/);
   assert.match(grants, /GRANT EXECUTE ON FUNCTION public\.set_user_recovery_hash/);
   assert.match(grants, /GRANT EXECUTE ON FUNCTION public\.close_user_account/);
-  assert.match(grants, /GRANT UPDATE \(role\) ON users TO admint_app/);
+  assert.doesNotMatch(grants, /GRANT UPDATE \([^)]*\) ON users TO admint_app/);
+  assert.match(grants, /GRANT EXECUTE ON FUNCTION public\\.claim_first_admin/);
   assert.doesNotMatch(grants, /GRANT UPDATE \([^)]*(?:password_hash|recovery_hash|email|closed_at)[^)]*\) ON users TO admint_app/);
   assert.match(source('scripts/verify-project.mjs'), /011_secure_credential_mutations\.sql/);
 });
