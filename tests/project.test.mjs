@@ -35,9 +35,12 @@ test('README states the app is test mode with no payouts', () => { const readme 
 test('wallet UI signs messages only and never sends transactions', () => { const wallet = source('components/wallet-connect.tsx'); assert.match(wallet,/personal_sign/); assert.doesNotMatch(wallet,/eth_sendTransaction|eth_signTransaction|eth_signTypedData/); });
 
 
-test('admin preview is explicitly labeled public and demo-only', () => {
+
+test('admin route requires an authenticated admin role before querying private data', () => {
   const page = source('app/admin/page.tsx');
-  assert.match(page,/Admin preview · No authentication/);
-  assert.match(page,/Do not treat it as a protected admin console/);
-  assert.match(page,/no real administrative controls/);
+  assert.match(page,/await currentUser\(\)/);
+  assert.match(page,/if \(!user\) redirect\('\/login'\)/);
+  assert.match(page,/if \(user\.role !== 'admin'\) notFound\(\)/);
+  assert.ok(page.indexOf("if (!user) redirect('/login')") < page.indexOf('db().query'));
+  assert.ok(page.indexOf("if (user.role !== 'admin') notFound()") < page.indexOf('db().query'));
 });
