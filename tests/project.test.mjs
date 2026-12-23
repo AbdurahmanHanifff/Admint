@@ -471,3 +471,11 @@ test('runtime INSERT permissions are column-scoped and admin signup is blocked i
   assert.match(checks, /admin-insert-guard@example\.test/);
   assert.match(source('scripts/verify-project.mjs'), /db\/migrations\/010_column_level_insert_and_admin_guard\.sql/);
 });
+
+test('account current-password verification does not silently truncate input', () => {
+  const route = source('app/api/account/route.ts');
+  const forms = source('components/account-forms.tsx');
+  assert.match(route, /body\.current\.length <= 200 \? body\.current : ''/);
+  assert.doesNotMatch(route, /body\.current\.slice\(0, 200\)/);
+  assert.match(forms, /name="current" type="password" required maxLength=\{200\}/);
+});
