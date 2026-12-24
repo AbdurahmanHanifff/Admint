@@ -14,7 +14,7 @@ export const POST = post(async (body, request) => {
   // Per address first, so one source cannot use up the shared allowance.
   const ip = clientIp(request);
   if (ip !== 'local') await rateLimit(`signup:${ip}`, 5, 3600);
-  await requireHuman(body, ip);
+  await requireHuman(body, ip, new URL(request.url).hostname);
   // Counted after the check, so bots cannot use up the shared allowance.
   await rateLimit('signup', 200, 3600);
   const passwordHash = await hashPassword(password);
