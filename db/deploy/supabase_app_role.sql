@@ -17,6 +17,7 @@ DECLARE
   column_grant record;
   inherited_role record;
   user_select_column record;
+  email_token_select_column record;
   insert_column record;
 BEGIN
   FOR inherited_role IN
@@ -29,6 +30,16 @@ BEGIN
   END LOOP;
 
   EXECUTE 'REVOKE SELECT ON public.users FROM admint_app';
+  EXECUTE 'REVOKE SELECT ON public.email_tokens FROM admint_app';
+  FOR email_token_select_column IN
+    SELECT attname
+    FROM pg_attribute
+    WHERE attrelid = 'public.email_tokens'::regclass
+      AND attnum > 0
+      AND NOT attisdropped
+  LOOP
+    EXECUTE format('REVOKE SELECT (%I) ON public.email_tokens FROM admint_app', email_token_select_column.attname);
+  END LOOP;
   FOR user_select_column IN
     SELECT attname
     FROM pg_attribute
@@ -131,7 +142,8 @@ DROP POLICY IF EXISTS app_access ON campaign_reports;
 CREATE POLICY app_access ON campaign_reports TO admint_app USING (true) WITH CHECK (true);
 
 GRANT SELECT (email_verified_at) ON users TO admint_app;
-GRANT SELECT, DELETE ON email_tokens TO admint_app;
+GRANT DELETE ON email_tokens TO admint_app;
+GRANT SELECT (user_id, purpose, expires_at) ON email_tokens TO admint_app;
 GRANT INSERT (token_hash, user_id, purpose, expires_at) ON email_tokens TO admint_app;
 DROP POLICY IF EXISTS app_access ON email_tokens;
 CREATE POLICY app_access ON email_tokens TO admint_app USING (true) WITH CHECK (true);
