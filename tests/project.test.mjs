@@ -539,3 +539,14 @@ test('Turnstile configuration fails closed and binds tokens to the application h
   assert.match(source('app/api/auth/signup/route.ts'), /new URL\(process\.env\.APP_ORIGIN \|\| request\.url\)\.hostname/);
   assert.match(source('app/api/auth/reset-request/route.ts'), /new URL\(process\.env\.APP_ORIGIN \|\| request\.url\)\.hostname/);
 });
+
+
+test('runtime database role cannot read raw email-link token hashes', () => {
+  const grants = source('db/deploy/supabase_app_role.sql');
+  const checks = source('scripts/test-app-role.sh');
+  assert.match(grants, /REVOKE SELECT ON public\\.email_tokens FROM admint_app/);
+  assert.match(grants, /REVOKE SELECT \\(%I\\) ON public\\.email_tokens FROM admint_app/);
+  assert.match(grants, /GRANT SELECT \\(user_id, purpose, expires_at\\) ON email_tokens TO admint_app/);
+  assert.doesNotMatch(grants, /GRANT SELECT, DELETE ON email_tokens TO admint_app/);
+  assert.match(checks, /has_column_privilege\\('admint_app', 'email_tokens', 'token_hash', 'SELECT'\\)/);
+});
