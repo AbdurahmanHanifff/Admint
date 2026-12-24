@@ -3,8 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 /** A fresh nonce per page, so injected inline scripts cannot run. */
 export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
-  // The bot check runs in a frame from Cloudflare.
-  const botCheck = process.env.TURNSTILE_SITE_KEY ? ' https://challenges.cloudflare.com' : '';
+  const botCheck = process.env.TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET_KEY ? ' https://challenges.cloudflare.com' : '';
   const policy = [
     "default-src 'self'",
     "base-uri 'self'",
