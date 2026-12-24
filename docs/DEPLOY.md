@@ -10,7 +10,7 @@ Copy the pooler host exactly from the Supabase dashboard (Connect button). The `
 Remote databases use verified TLS unless the URL sets `sslmode`. For a private network without TLS, add `?sslmode=disable`.
 
 ## Email links (optional)
-Create a Resend account, verify a sending domain, then set `RESEND_API_KEY` and `MAIL_FROM` (and `APP_ORIGIN`). Once set, earning points and submitting campaigns need a confirmed email, including for existing accounts, and password reset by email appears on the reset page. Run migration `014_email_links.sql` and re-run the role script before deploying this code, whether or not email is switched on.
+Create a Resend account, verify a sending domain, then set `RESEND_API_KEY` and `MAIL_FROM` (and `APP_ORIGIN`). Once set, earning points and submitting campaigns need a confirmed email, including for existing accounts, and password reset by email appears on the reset page. Run migrations `014_email_links.sql` and `015_unique_email_tokens.sql`, then re-run the role script before deploying this code, whether or not email is switched on.
 
 ## Bot check (optional)
 In Cloudflare, add a Turnstile widget for your domain and set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. It protects sign-up and reset-link requests. It raises the cost of fake accounts but does not stop determined fraud.
