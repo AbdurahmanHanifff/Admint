@@ -11,6 +11,7 @@ const run = Date.now();
 const human = { 'cf-turnstile-response': 'human' };
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 const mails = [];
+let clientNumber = 0;
 let checkerDown = false;
 let checkerHostname = 'localhost';
 let server, stub;
@@ -52,11 +53,14 @@ after(async () => { server?.kill(); stub?.close(); await db.end(); });
 
 function client() {
   let cookie = '';
+  // The test server trusts this header; give each simulated client a stable, distinct address.
+  // Otherwise every client appears as "unknown" and unrelated signup tests exhaust one IP quota.
+  const ip = `198.51.100.${++clientNumber}`;
   return async (path, body) => {
     const r = await fetch(BASE + path, {
       method: body ? 'POST' : 'GET',
       redirect: 'manual',
-      headers: { cookie, ...(body ? { origin: BASE, 'content-type': 'application/json' } : {}) },
+      headers: { cookie, 'x-test-client-ip': ip, ...(body ? { origin: BASE, 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     const set = r.headers.get('set-cookie');
@@ -139,9 +143,11 @@ test('sign-up and reset requests need the human check, and fail closed', async (
 test('resending email verification invalidates the previous link', async () => {
   const email = `resend-${run}@example.test`;
   const user = client();
-  await user('/api/auth/signup', { email, password: 'correct-horse-battery', ...human });
+  const signup = await user('/api/auth/signup', { email, password: 'correct-horse-battery', ...human });
+  assert.equal(signup.status, 200, JSON.stringify(signup.body));
   const first = await mailTo(email, 'verify');
-  await user('/api/auth/resend', {});
+  const resent = await user('/api/auth/resend', {});
+  assert.equal(resent.status, 200, JSON.stringify(resent.body));
   const second = await mailTo(email, 'verify');
   assert.notEqual(first, second);
   const count = await db.query(
@@ -156,10 +162,13 @@ test('resending email verification invalidates the previous link', async () => {
 
 test('a new password-reset email invalidates the previous reset link', async () => {
   const email = `reset-rotate-${run}@example.test`;
-  await client()('/api/auth/signup', { email, password: 'correct-horse-battery', ...human });
-  await client()('/api/auth/reset-request', { email, ...human });
+  const signup = await client()('/api/auth/signup', { email, password: 'correct-horse-battery', ...human });
+  assert.equal(signup.status, 200, JSON.stringify(signup.body));
+  const firstRequest = await client()('/api/auth/reset-request', { email, ...human });
+  assert.equal(firstRequest.status, 200, JSON.stringify(firstRequest.body));
   const first = await mailTo(email, 'reset');
-  await client()('/api/auth/reset-request', { email, ...human });
+  const secondRequest = await client()('/api/auth/reset-request', { email, ...human });
+  assert.equal(secondRequest.status, 200, JSON.stringify(secondRequest.body));
   const second = await mailTo(email, 'reset');
   assert.notEqual(first, second);
   const count = await db.query(
