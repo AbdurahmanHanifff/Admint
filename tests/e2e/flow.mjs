@@ -322,11 +322,13 @@ test('signup takes real email addresses and the wallet message has real line bre
   const signup = (email) => call('/api/auth/signup', { email, password: 'correct-horse-battery' });
   assert.equal((await signup('no-at-sign')).status, 400);
   assert.equal((await signup('two words@example.com')).status, 400);
-  assert.equal((await signup(`sam.smith+s-${run}@sales.example.com`)).status, 200);
+  const email = `sam.smith+s-${run}@sales.example.com`;
+  assert.equal((await signup(email)).status, 200);
   const wallet = privateKeyToAccount(generatePrivateKey());
   const { message } = (await call('/api/wallet/challenge', { address: wallet.address, chainId: '0x1' })).body;
   assert.equal(message.split('\n').length, 9);
   assert.ok(!message.includes('\\n'));
+  assert.ok(!message.includes(email), 'wallet challenge must not disclose the account email');
 });
 
 test('signed-in people are sent from the sign-in page to their own area', async () => {
