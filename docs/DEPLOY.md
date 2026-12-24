@@ -7,7 +7,7 @@
 
 Copy the pooler host exactly from the Supabase dashboard (Connect button). The `aws-N` prefix differs between projects, and a wrong one fails with `tenant/user not found`.
 
-Remote databases use verified TLS unless the URL sets `sslmode`. For a private network without TLS, add `?sslmode=disable`.
+Remote PostgreSQL databases use TLS with certificate verification by default. Do not set `sslmode=disable`, `sslmode=allow`, `sslmode=prefer`, `sslmode=no-verify`, or `ssl=0` for a remote host; the application now rejects these downgrade settings. If your provider requires a private CA, configure `DATABASE_CA` or `DATABASE_CA_FILE`. Keep plaintext connections limited to local development or Unix sockets.
 
 ## Preview database isolation
 
