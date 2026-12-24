@@ -70,10 +70,11 @@ function client() {
   };
 }
 
-async function mailTo(email, path) {
+async function mailTo(email, path, previousToken) {
   for (let i = 0; i < 50; i++) {
     const mail = mails.findLast((m) => m.to[0] === email && m.text.includes(`${BASE}/${path}#`));
-    if (mail) return mail.text.match(/#([\w-]+)/)[1];
+    const token = mail?.text.match(/#([\w-]+)/)?.[1];
+    if (token && token !== previousToken) return token;
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error(`no ${path} email for ${email}`);
@@ -169,7 +170,7 @@ test('a new password-reset email invalidates the previous reset link', async () 
   const first = await mailTo(email, 'reset');
   const secondRequest = await client()('/api/auth/reset-request', { email, ...human });
   assert.equal(secondRequest.status, 200, JSON.stringify(secondRequest.body));
-  const second = await mailTo(email, 'reset');
+  const second = await mailTo(email, 'reset', first);
   assert.notEqual(first, second);
   const count = await db.query(
     "SELECT count(*)::int AS n FROM email_tokens WHERE user_id=(SELECT id FROM users WHERE email=$1) AND purpose='reset'",
