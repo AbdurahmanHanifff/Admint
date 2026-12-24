@@ -20,7 +20,7 @@ export const POST = post(async (body, request) => {
     `${domain} asks you to prove you control this wallet.`,
     'This is not a transaction and costs nothing.',
     '',
-    `Account: ${user.email}`,
+    'Purpose: Link this wallet to your signed-in AdMint account.',
     `Address: ${address.toLowerCase()}`,
     `Chain ID: ${Number(chainHex)}`,
     `Nonce: ${randomBytes(16).toString('hex')}`,
