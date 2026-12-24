@@ -12,6 +12,7 @@ const human = { 'cf-turnstile-response': 'human' };
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 const mails = [];
 let checkerDown = false;
+let checkerHostname = 'localhost';
 let server, stub;
 
 before(async () => {
@@ -24,7 +25,7 @@ before(async () => {
       if (req.url === '/siteverify') {
         const form = new URLSearchParams(raw);
         const success = form.get('secret') === 'test-secret' && form.get('response') === 'human';
-        res.writeHead(checkerDown ? 500 : 200).end(JSON.stringify({ success }));
+        res.writeHead(checkerDown ? 500 : 200).end(JSON.stringify({ success, hostname: checkerHostname }));
         return;
       }
       mails.push(JSON.parse(raw));
@@ -125,8 +126,29 @@ test('sign-up and reset requests need the human check, and fail closed', async (
   checkerDown = true;
   assert.equal((await signup(human)).status, 503);
   checkerDown = false;
+  checkerHostname = 'attacker.example';
+  assert.equal((await signup(human)).status, 400, 'a valid token for another hostname must be rejected');
+  checkerHostname = 'localhost';
   assert.equal((await db.query('SELECT 1 FROM users WHERE email=$1', [email])).rowCount, 0);
   assert.equal((await signup(human)).status, 200);
   const policy = (await client()('/login')).headers.get('content-security-policy');
   assert.match(policy, /frame-src 'self' https:\/\/challenges\.cloudflare\.com/);
+});
+
+
+test('resending email verification invalidates the previous link', async () => {
+  const email = `resend-${run}@example.test`;
+  const user = client();
+  await user('/api/auth/signup', { email, password: 'correct-horse-battery', ...human });
+  const first = await mailTo(email, 'verify');
+  await user('/api/auth/resend', {});
+  const second = await mailTo(email, 'verify');
+  assert.notEqual(first, second);
+  const count = await db.query(
+    "SELECT count(*)::int AS n FROM email_tokens WHERE user_id=(SELECT id FROM users WHERE email=$1) AND purpose='verify'",
+    [email],
+  );
+  assert.equal(count.rows[0].n, 1, 'only the latest verification token remains active');
+  assert.equal((await client()('/api/auth/verify', { token: first })).status, 400);
+  assert.equal((await client()('/api/auth/verify', { token: second })).status, 200);
 });
