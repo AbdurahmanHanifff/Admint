@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { isIP } from 'node:net';
 import type { PoolClient } from 'pg';
 import { NextResponse } from 'next/server';
 import { currentUser, type Role, type User } from './auth';
@@ -156,7 +157,12 @@ export function uuid(body: Body, field: string) {
 /** The client address, only where the host sets the header itself (so it cannot be spoofed). */
 export function clientIp(request: Request) {
   const header = process.env.VERCEL ? 'x-vercel-forwarded-for' : process.env.CLIENT_IP_HEADER;
-  return header ? (request.headers.get(header) ?? 'unknown') : 'local';
+  if (!header) return 'local';
+  const raw = request.headers.get(header);
+  if (!raw) return 'unknown';
+  // Proxies can append a chain. Use the leftmost client entry and reject malformed values.
+  const address = raw.split(',')[0].trim();
+  return isIP(address) ? address : 'unknown';
 }
 
 export function newPassword(body: Body, field = 'password') {
