@@ -1,7 +1,7 @@
 name: AdMint CI
 on:
   push:
-    branches: [main, development, "feature/**"]
+    branches: [main, development, "feature/**", "hardening/**"]
   pull_request:
     branches: [main, development]
 permissions:
@@ -28,7 +28,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+          cache: npm
+      - run: npm ci --no-audit --no-fund
       - run: npm run verify
       - run: npm test
       - run: npm run typecheck
