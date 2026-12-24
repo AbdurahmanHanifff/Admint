@@ -15,7 +15,7 @@ https://admint-test.vercel.app (test mode, points have no value)
 ## Run locally
 Needs Node.js 20.9+ (22 recommended) and PostgreSQL 14+.
 ```bash
-npm install
+npm ci
 export DATABASE_URL=postgres://user:password@localhost:5432/admint
 npm run db:migrate
 npm run dev
@@ -23,7 +23,7 @@ npm run dev
 Open http://localhost:3000. To make an admin, sign up, then run `npm run make-admin -- you@example.com`.
 
 ## Deploying a test instance
-Set `DATABASE_URL` and `APP_ORIGIN` on the host and run `npm run db:migrate` once. Use TLS to the database.
+Set `DATABASE_URL` and `APP_ORIGIN` on the host and run `npm run db:migrate` once. Use TLS to the database. For deployments, install from the committed lockfile with `npm ci` rather than resolving fresh dependency versions.
 
 ## Checks
 ```bash
