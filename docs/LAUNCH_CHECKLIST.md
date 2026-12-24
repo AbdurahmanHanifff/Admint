@@ -1,5 +1,7 @@
 # Launch checklist — not approved for production
 
+Read [the real-money decision notes](REAL_MONEY.md) first: crypto payouts appear to be barred in Guyana at present.
+
 - [ ] Complete authentication and role-based authorization
 - [ ] Server-side wallet signature challenge, replay/domain/chain checks
 - [ ] Dedicated production database and migrations
