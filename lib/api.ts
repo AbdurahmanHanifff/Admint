@@ -160,8 +160,8 @@ export function clientIp(request: Request) {
   if (!header) return 'local';
   const raw = request.headers.get(header);
   if (!raw) return 'unknown';
-  // Proxies can append a chain. Use the leftmost client entry and reject malformed values.
-  const address = raw.split(',')[0].trim();
+  // In a forwarding chain only the last entry was added by the trusted proxy; earlier ones can be forged by the client.
+  const address = raw.split(',').at(-1)!.trim();
   return isIP(address) ? address : 'unknown';
 }
 

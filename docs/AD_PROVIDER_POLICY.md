@@ -1,5 +1,7 @@
 # Ad provider compatibility and crypto-reward policy
 
+> **Read [REAL_MONEY.md](REAL_MONEY.md) first.** Guyana law may bar paying crypto rewards at all, whatever an ad provider permits.
+
 **Reviewed: 24 December 2026.** This note is a product-integration guardrail, not legal advice or provider approval.
 
 ## Current AdMint status
