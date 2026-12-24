@@ -39,4 +39,4 @@ npm run db:migrate && CLIENT_IP_HEADER=x-test-client-ip npm run test:e2e
 - Per-IP limits apply on Vercel, or behind a proxy you trust that sets `CLIENT_IP_HEADER`.
 
 ## Before any real money
-An ad provider that explicitly permits crypto rewards, legal and compliance review, a payout provider, fraud controls, and an independent security review. See `SECURITY.md`, `docs/LAUNCH_CHECKLIST.md`, and `docs/REAL_MONEY.md` for Guyana legal limits, `docs/AD_PROVIDER_POLICY.md` for provider restrictions and a candidate offerwall path. The SQL in `docs/database/` is an earlier design draft; the live schema is in `db/migrations/`.
+An ad provider that explicitly permits crypto rewards, legal and compliance review, a payout provider, fraud controls, and an independent security review. See `SECURITY.md`, `docs/LAUNCH_CHECKLIST.md`, and `docs/REAL_MONEY.md` for Guyana legal limits, `docs/AD_PROVIDER_POLICY.md` for provider restrictions, AdSense eligibility for a separate original-content section (not paid-to-watch Google ads), and a candidate offerwall path. The SQL in `docs/database/` is an earlier design draft; the live schema is in `db/migrations/`.
