@@ -9,6 +9,10 @@ Copy the pooler host exactly from the Supabase dashboard (Connect button). The `
 
 Remote databases use verified TLS unless the URL sets `sslmode`. For a private network without TLS, add `?sslmode=disable`.
 
+## Preview database isolation
+
+A Vercel preview must use a separate test database and a branch-scoped `DATABASE_URL`; do not copy the production database credential into preview deployments. Set the preview `APP_ORIGIN` to the exact preview hostname and use test-only email/bot-provider credentials. Until an isolated preview database is configured, `/api/health` correctly returns 503 and database-backed flows cannot be exercised there. This is intentional fail-closed behavior, not a reason to expose production data to a preview.
+
 ## Email links (optional)
 Create a Resend account, verify a sending domain, then set `RESEND_API_KEY` and `MAIL_FROM` (and `APP_ORIGIN`). Once set, earning points and submitting campaigns need a confirmed email, including for existing accounts, and password reset by email appears on the reset page. Run migrations `014_email_links.sql` and `015_unique_email_tokens.sql`, then re-run the role script before deploying this code, whether or not email is switched on.
 
