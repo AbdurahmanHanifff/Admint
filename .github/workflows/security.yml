@@ -1,7 +1,7 @@
 name: AdMint Security Checks
 on:
   push:
-    branches: [main, development]
+    branches: [main, development, "feature/**", "hardening/**"]
   pull_request:
     branches: [main, development]
   schedule:
