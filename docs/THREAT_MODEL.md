@@ -36,3 +36,6 @@ No real ads, points redeemable for value, advertiser deposits, or crypto payouts
 
 ## Trusted client IP configuration
 `CLIENT_IP_HEADER` may only be configured for a reverse proxy that overwrites the header with the real client address. Never trust a client-supplied forwarding header. Vercel uses its platform-provided `x-vercel-forwarded-for`; other hosts default to no IP-based limit until an explicitly trusted header is configured.
+
+
+- Email-link token hashes are not readable by the hosted runtime role. It can read only the user, purpose and expiry columns needed for cleanup; verification and reset consume hashes inside narrowly scoped security-definer functions. This reduces the impact of an accidental query exposure.
