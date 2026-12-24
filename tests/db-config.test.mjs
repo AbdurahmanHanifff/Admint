@@ -34,7 +34,7 @@ test('an explicit secure TLS mode remains supported', () => {
 });
 
 test('a supplied certificate authority stays authoritative over URL SSL flags', () => {
-  const config = connectionConfig({ OWNER_URL: url('db.example.com', '?sslmode=require&ssl=0'), DATABASE_CA: 'PEM' }, 'OWNER_URL');
+  const config = connectionConfig({ OWNER_URL: url('db.example.com', '?sslmode=disable&ssl=0'), DATABASE_CA: 'PEM' }, 'OWNER_URL');
   assert.deepEqual(config.ssl, { ca: 'PEM' });
   assert.doesNotMatch(config.connectionString, /sslmode|ssl=0/);
   assert.throws(() => connectionConfig({}), /DATABASE_URL is not set/);
