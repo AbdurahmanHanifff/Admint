@@ -549,10 +549,10 @@ test('runtime database role cannot read raw email-link token hashes', () => {
   const grants = source('db/deploy/supabase_app_role.sql');
   const migration = source('db/migrations/015_unique_email_tokens.sql');
   const checks = source('scripts/test-app-role.sh');
-  assert.match(grants, /REVOKE SELECT ON public\\.email_tokens FROM admint_app/);
-  assert.match(migration, /REVOKE SELECT ON public\\.email_tokens FROM admint_app/);
-  assert.match(grants, /REVOKE SELECT \\(%I\\) ON public\\.email_tokens FROM admint_app/);
-  assert.match(grants, /GRANT SELECT \\(user_id, purpose, expires_at\\) ON email_tokens TO admint_app/);
+  assert.match(grants, /REVOKE SELECT ON public\.email_tokens FROM admint_app/);
+  assert.match(migration, /REVOKE SELECT ON public\.email_tokens FROM admint_app/);
+  assert.match(grants, /REVOKE SELECT \(%I\) ON public\.email_tokens FROM admint_app/);
+  assert.match(grants, /GRANT SELECT \(user_id, purpose, expires_at\) ON email_tokens TO admint_app/);
   assert.doesNotMatch(grants, /GRANT SELECT, DELETE ON email_tokens TO admint_app/);
-  assert.match(checks, /has_column_privilege\\('admint_app', 'email_tokens', 'token_hash', 'SELECT'\\)/);
+  assert.match(checks, /has_column_privilege\('admint_app', 'email_tokens', 'token_hash', 'SELECT'\)/);
 });
