@@ -11,7 +11,7 @@ test('remote databases get verified TLS by default while local development can r
 });
 
 test('remote plaintext and opportunistic TLS downgrade modes are rejected', () => {
-  for (const mode of ['disable', 'allow', 'prefer']) {
+  for (const mode of ['disable', 'allow', 'prefer', 'no-verify']) {
     assert.throws(
       () => connectionConfig({ DATABASE_URL: url('db.internal', `?sslmode=${mode}`) }),
       /Remote PostgreSQL connections must use TLS/,
