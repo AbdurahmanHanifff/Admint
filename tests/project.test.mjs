@@ -44,6 +44,10 @@ test('global CSS side-effect imports have an ambient module declaration', () => 
 test('hosted install prepares the ignored Supabase TLS certificate', () => {
   const script = source('scripts/hosted-install.sh');
   assert.match(script,/npm ci/);
+  assert.match(script,/npm run verify/);
+  assert.match(script,/npm test/);
+  assert.match(script,/npm run typecheck/);
+  assert.match(script,/npm audit --audit-level=high/);
   assert.match(script,/mkdir -p certs/);
   assert.match(script,/certs\/db-ca\.crt/);
   assert.match(script,/BEGIN CERTIFICATE/);
