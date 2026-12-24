@@ -9,7 +9,15 @@ REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC, anon, authenticate
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated, admint_app;
-ALTER ROLE admint_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
+-- Hosted owners are not superusers and may not name the SUPERUSER attribute, so check it instead.
+DO $$
+BEGIN
+  IF (SELECT rolsuper FROM pg_roles WHERE rolname = 'admint_app') THEN
+    RAISE EXCEPTION 'admint_app must not be a superuser';
+  END IF;
+END
+$$;
+ALTER ROLE admint_app LOGIN NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
 -- Reset any previous broad grants before applying the documented application permissions.
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM admint_app;
 DO $$

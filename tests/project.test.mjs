@@ -387,7 +387,7 @@ test('public schema migration protects existing objects, default ACLs and runtim
   assert.match(migration, /REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC/);
   assert.match(migration, /ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC/);
-  assert.match(migration, /NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT/);
+  assert.match(migration, /NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT/);
   assert.match(migration, /Preserve its required table grants/);
   assert.match(grants, /REVOKE CREATE ON SCHEMA public FROM PUBLIC, anon, authenticated, admint_app/);
   assert.match(roleTest, /has_schema_privilege\('admint_app', 'public', 'CREATE'\)/);
@@ -417,7 +417,7 @@ test('runtime database role is non-inheriting, non-bypass and login-enabled', ()
   const grants = source('db/deploy/supabase_app_role.sql');
   const testScript = source('scripts/test-app-role.sh');
   for (const content of [migration, grants]) {
-    assert.match(content, /LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT/);
+    assert.match(content, /LOGIN NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT/);
   }
   assert.match(testScript, /NOT rolcanlogin/);
   assert.match(testScript, /pg_auth_members/);

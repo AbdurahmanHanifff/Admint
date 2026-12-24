@@ -38,7 +38,11 @@ BEGIN
       LOOP
         EXECUTE format('REVOKE %I FROM admint_app', inherited_role.rolname);
       END LOOP;
-      EXECUTE 'ALTER ROLE admint_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT';
+      -- Hosted owners are not superusers and may not name the SUPERUSER attribute, so check it instead.
+      IF (SELECT rolsuper FROM pg_roles WHERE rolname = 'admint_app') THEN
+        RAISE EXCEPTION 'admint_app must not be a superuser';
+      END IF;
+      EXECUTE 'ALTER ROLE admint_app LOGIN NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT';
     END IF;
   END LOOP;
 END

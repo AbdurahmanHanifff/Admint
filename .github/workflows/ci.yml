@@ -37,6 +37,7 @@ jobs:
         env:
           MIGRATION_DATABASE_URL: postgres://postgres:ci-only@localhost:5432/postgres
       - run: sh scripts/test-app-role.sh
+      - run: sh scripts/test-hosted-owner.sh
       - run: npm run test:e2e
         env:
           APP_DATABASE_URL: postgres://admint_app:ci-only@localhost:5432/postgres
