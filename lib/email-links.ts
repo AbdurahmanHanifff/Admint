@@ -24,7 +24,7 @@ export async function sendLink(userId: string, email: string, purpose: Purpose) 
       );
     });
     const link = `${new URL(process.env.APP_ORIGIN!).origin}/${purpose}#${token}`;
-    await sendMail(email, subject, `${intro}\\n\\n${link}\\n\\nIt works once and expires in ${minutes >= 60 ? `${minutes / 60} hours` : `${minutes} minutes`}. If you did not ask for this, ignore this email.`);
+    await sendMail(email, subject, `${intro}\n\n${link}\n\nIt works once and expires in ${minutes >= 60 ? `${minutes / 60} hours` : `${minutes} minutes`}. If you did not ask for this, ignore this email.`);
   } catch (error) {
     console.error('email link failed', (error as Error & { code?: string }).code ?? (error as Error).message);
   }
