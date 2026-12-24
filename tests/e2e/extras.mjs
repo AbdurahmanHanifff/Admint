@@ -152,3 +152,21 @@ test('resending email verification invalidates the previous link', async () => {
   assert.equal((await client()('/api/auth/verify', { token: first })).status, 400);
   assert.equal((await client()('/api/auth/verify', { token: second })).status, 200);
 });
+
+
+test('a new password-reset email invalidates the previous reset link', async () => {
+  const email = `reset-rotate-${run}@example.test`;
+  await client()('/api/auth/signup', { email, password: 'correct-horse-battery', ...human });
+  await client()('/api/auth/reset-request', { email, ...human });
+  const first = await mailTo(email, 'reset');
+  await client()('/api/auth/reset-request', { email, ...human });
+  const second = await mailTo(email, 'reset');
+  assert.notEqual(first, second);
+  const count = await db.query(
+    "SELECT count(*)::int AS n FROM email_tokens WHERE user_id=(SELECT id FROM users WHERE email=$1) AND purpose='reset'",
+    [email],
+  );
+  assert.equal(count.rows[0].n, 1);
+  assert.equal((await client()('/api/auth/reset', { token: first, password: 'a-brand-new-password' })).status, 400);
+  assert.equal((await client()('/api/auth/reset', { token: second, password: 'a-brand-new-password' })).status, 200);
+});
