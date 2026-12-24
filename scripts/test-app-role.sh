@@ -156,6 +156,12 @@ BEGIN
      OR has_function_privilege('anon', 'public.reset_password_with_token(text,text)', 'EXECUTE')
      OR has_column_privilege('admint_app', 'users', 'email_verified_at', 'UPDATE')
      OR has_table_privilege('anon', 'email_tokens', 'SELECT')
+     OR has_table_privilege('admint_app', 'email_tokens', 'SELECT')
+     OR has_column_privilege('admint_app', 'email_tokens', 'token_hash', 'SELECT')
+     OR NOT has_column_privilege('admint_app', 'email_tokens', 'user_id', 'SELECT')
+     OR NOT has_column_privilege('admint_app', 'email_tokens', 'purpose', 'SELECT')
+     OR NOT has_column_privilege('admint_app', 'email_tokens', 'expires_at', 'SELECT')
+     OR NOT has_table_privilege('admint_app', 'email_tokens', 'DELETE')
      OR to_regprocedure('public.claim_first_admin(uuid)') IS NOT NULL THEN
     RAISE EXCEPTION 'app role is missing scoped credential/function privileges, or the removed admin function is back';
   END IF;
