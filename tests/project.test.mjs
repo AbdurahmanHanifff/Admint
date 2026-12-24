@@ -516,3 +516,23 @@ test('credential mutations are encapsulated in restricted SECURITY DEFINER funct
   assert.doesNotMatch(grants, /GRANT UPDATE \([^)]*(?:password_hash|recovery_hash|email|closed_at)[^)]*\) ON users TO admint_app/);
   assert.match(source('scripts/verify-project.mjs'), /011_secure_credential_mutations\.sql/);
 });
+
+
+test('email links are unique per account and purpose and rotate under a transaction lock', () => {
+  const migration = source('db/migrations/015_unique_email_tokens.sql');
+  const sender = source('lib/email-links.ts');
+  assert.match(migration, /row_number\(\) OVER/);
+  assert.match(migration, /PARTITION BY user_id, purpose/);
+  assert.match(migration, /CREATE UNIQUE INDEX email_tokens_user_purpose_uidx/);
+  assert.match(sender, /pg_advisory_xact_lock\(727004, hashtext\(\$1\)\)/);
+  assert.match(sender, /DELETE FROM email_tokens WHERE user_id=\$1 AND purpose=\$2/);
+});
+
+test('Turnstile configuration fails closed and binds tokens to the application hostname', () => {
+  const bot = source('lib/bot-check.ts');
+  assert.match(bot, /if \(!siteKey && !secretKey\) return/);
+  assert.match(bot, /if \(!siteKey \|\| !secretKey\) throw new ApiError\(503/);
+  assert.match(bot, /result\.hostname\.toLowerCase\(\) !== expectedHostname\.toLowerCase\(\)/);
+  assert.match(source('app/api/auth/signup/route.ts'), /new URL\(process\.env\.APP_ORIGIN \|\| request\.url\)\.hostname/);
+  assert.match(source('app/api/auth/reset-request/route.ts'), /new URL\(process\.env\.APP_ORIGIN \|\| request\.url\)\.hostname/);
+});
