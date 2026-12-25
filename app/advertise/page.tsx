@@ -17,7 +17,7 @@ export default async function Advertise() {
   if (!user) redirect('/login');
   if (user.role !== 'advertiser') return <section className="panel"><h1>Advertiser accounts only</h1><p>Sign in with an advertiser account to manage campaigns.</p></section>;
   const { rows } = await db().query(
-    'SELECT id, name, message, link, duration_seconds, status, review_note, views_used, view_limit, reward_points FROM campaigns WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 100',
+    "SELECT id, name, message, link, duration_seconds, status, review_note, views_used, view_limit, reward_points FROM campaigns WHERE owner_id=$1 ORDER BY status IN ('approved','paused','review') DESC, created_at DESC LIMIT 100",
     [user.id],
   );
   return (
