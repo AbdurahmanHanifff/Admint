@@ -41,5 +41,8 @@ npm run db:migrate && CLIENT_IP_HEADER=x-test-client-ip npm run test:e2e
 ## Monetization and profitability
 AdMint's first practical revenue path is direct, prepaid sponsorship campaigns, subject to legal and provider approval for the reward model. See [the unit economics and profitability plan](docs/UNIT_ECONOMICS.md) for contribution-margin formulas, pricing controls, metrics, and go/no-go gates. AdSense is suitable only for a separate original-content section with ordinary, non-incentivized traffic—not the paid-to-view/reward flow.
 
+## Payments
+Live payment collection and viewer payouts are **not enabled**. See [SAFE_PAYMENTS.md](docs/SAFE_PAYMENTS.md) for the Guyana bank-acquirer route, required merchant approval and hosted-checkout safeguards, and why cash/crypto payouts remain gated. Do not treat test points or linked wallets as money.
+
 ## Before any real money
-An ad provider that explicitly permits the exact incentivized model and Guyana traffic, legal and compliance review, a payout provider, fraud controls, and an independent security review are required. See `SECURITY.md`, `docs/LAUNCH_CHECKLIST.md`, `docs/REAL_MONEY.md` for Guyana legal limits, and `docs/AD_PROVIDER_POLICY.md` for provider restrictions, AdSense eligibility for a separate original-content section (not paid-to-watch Google ads), and a candidate offerwall path. The SQL in `docs/database/` is an earlier design draft; the live schema is in `db/migrations/`.
+An ad provider that explicitly permits the exact incentivized model and Guyana traffic, legal and compliance review, a payout provider, fraud controls, and an independent security review are required. See `SECURITY.md`, `docs/LAUNCH_CHECKLIST.md`, `docs/REAL_MONEY.md`, `docs/SAFE_PAYMENTS.md`, and `docs/AD_PROVIDER_POLICY.md`. The SQL in `docs/database/` is an earlier design draft; the live schema is in `db/migrations/`.
