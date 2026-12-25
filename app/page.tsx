@@ -10,7 +10,7 @@ export default async function Home() {
         <span className="pill">Test mode · No real money</span>
         <h1>Attention has value.<br />Make sponsored viewing transparent.</h1>
         <p className="muted">Advertisers publish sponsored messages. Viewers read them and collect test points, which cannot be redeemed.</p>
-        <Link className="button" href={user ? homeFor(user.role) : '/login'}>{user ? 'Go to my dashboard' : 'Create an account'}</Link>
+        <Link className="button" href={user ? homeFor(user.role) : '/login?new'}>{user ? 'Go to my dashboard' : 'Create an account'}</Link>
       </section>
       <div className="grid">
         <section className="panel"><h2>Viewers</h2><p>Read approved campaigns and see your test-point history.</p>{(!user || user.role === 'viewer') && <Link href="/earn">Start earning →</Link>}</section>

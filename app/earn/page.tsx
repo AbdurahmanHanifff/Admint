@@ -14,8 +14,9 @@ export default async function Earn() {
   const user = await currentUser();
   if (!user) redirect('/login');
   if (user.role !== 'viewer') return <section className="panel"><h1>Viewer accounts only</h1><p>Sign in with a viewer account to earn test points.</p></section>;
-  const [balance, available, history] = await Promise.all([
+  const [balance, today, available, history] = await Promise.all([
     db().query('SELECT coalesce(sum(points),0)::int AS total FROM point_ledger WHERE user_id=$1', [user.id]),
+    db().query("SELECT count(*)::int AS n FROM ad_views WHERE user_id=$1 AND view_day=(now() AT TIME ZONE 'utc')::date AND completed_at IS NOT NULL", [user.id]),
     db().query(
       `SELECT c.id, c.name, c.reward_points, c.duration_seconds FROM campaigns c
        WHERE c.status='approved' AND c.views_used < c.view_limit AND NOT EXISTS (
@@ -35,9 +36,9 @@ export default async function Earn() {
       <section className="panel">
         <span className="pill">Not money · Not redeemable</span>
         <h1 className="stat">{balance.rows[0].total} test points</h1>
-        <p className="muted">Up to {DAILY_VIEW_CAP} views a day, once per campaign.</p>
+        <p className="muted">{today.rows[0].n} of {DAILY_VIEW_CAP} views used today, once per campaign. The day restarts at midnight UTC.</p>
       </section>
-      <AdViewer campaigns={available.rows} />
+      <AdViewer campaigns={available.rows} limitReached={today.rows[0].n >= DAILY_VIEW_CAP} />
       <section className="panel">
         <h2>History</h2>
         {history.rows.length === 0 ? <p className="muted">No views yet.</p> : (

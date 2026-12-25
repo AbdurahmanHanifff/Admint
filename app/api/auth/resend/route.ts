@@ -6,6 +6,6 @@ export const POST = post(async () => {
   const user = await requireUser('viewer', 'advertiser', 'admin');
   if (!mailEnabled()) throw new ApiError(404, 'Email is not switched on.');
   await rateLimit(`resend:${user.id}`, 3, 3600);
-  await sendLink(user.id, user.email, 'verify');
+  if (!(await sendLink(user.id, user.email, 'verify'))) throw new ApiError(502, 'The email could not be sent. Try again later.');
   return { message: 'Check your inbox for the confirmation link.' };
 });
