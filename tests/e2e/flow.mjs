@@ -345,6 +345,28 @@ test('an advertiser can withdraw a submission, and it cannot then be approved', 
   assert.equal((await set(admin, 'approve', { revision: 2 })).status, 200);
 });
 
+test('old reports are marked after a resubmission, and live campaigns stay listed first', async () => {
+  const owner = await account('history', 'advertiser');
+  const reporter = await account('reporter', 'viewer');
+  const id = (await owner('/api/campaigns', { ...draft, name: 'Reported', viewLimit: 5 })).body.id;
+  const set = (who, action, extra = {}) => who('/api/campaigns/status', { id, action, ...extra });
+  await set(owner, 'submit');
+  await set(admin, 'approve', { revision: 1 });
+  await reporter('/api/views/start', { campaignId: id });
+  assert.equal((await reporter('/api/campaigns/report', { id, reason: 'misleading' })).status, 200);
+  // React separates text and values with comments in the server HTML.
+  const text = async () => (await admin('/admin')).body.replaceAll('<!-- -->', '');
+  assert.ok(!(await text()).includes('1 of these were first sent'));
+  for (const [who, action, extra] of [[admin, 'takedown', { reason: 'fix it' }], [owner, 'revise'], [owner, 'submit'], [admin, 'approve', { revision: 2 }]]) {
+    assert.equal((await set(who, action, extra)).status, 200, action);
+  }
+  assert.ok((await text()).includes('1 of these were first sent'));
+
+  await owner('/api/campaigns', { ...draft, name: 'NewerDraft' });
+  const page = (await owner('/advertise')).body;
+  assert.ok(page.indexOf('Reported') < page.indexOf('NewerDraft'));
+});
+
 test('signed-in people are sent from the sign-in page to their own area', async () => {
   await db.query('DELETE FROM rate_limits');
   for (const [role, home] of [['viewer', '/earn'], ['advertiser', '/advertise']]) {

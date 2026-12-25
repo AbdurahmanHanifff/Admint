@@ -17,9 +17,11 @@ export default async function Admin() {
   ), db().query(
     `SELECT c.id, c.name, c.message, c.status, c.views_used, c.view_limit,
             (SELECT count(*)::int FROM campaign_reports r WHERE r.campaign_id=c.id) AS reports,
+            (SELECT count(*)::int FROM campaign_reports r WHERE r.campaign_id=c.id AND r.created_at < c.submitted_at) AS earlier,
             (SELECT string_agg(r.reason, ' | ') FROM (SELECT reason FROM campaign_reports WHERE campaign_id=c.id ORDER BY created_at DESC LIMIT 5) r) AS reasons
      FROM campaigns c
-     WHERE c.status IN ('approved','paused') ORDER BY reports DESC, c.approved_at DESC LIMIT 100`,
+     WHERE c.status IN ('approved','paused') ORDER BY (SELECT count(*) FROM campaign_reports r WHERE r.campaign_id=c.id AND r.created_at >= c.submitted_at) DESC,
+       reports DESC, c.approved_at DESC LIMIT 100`,
   ), db().query(
     `SELECT a.id, a.action, a.created_at, u.email, c.name FROM audit_events a
      JOIN users u ON u.id=a.actor_id LEFT JOIN campaigns c ON c.id=a.target_id ORDER BY a.id DESC LIMIT 30`,
@@ -47,6 +49,7 @@ export default async function Admin() {
           <p className="ad">{c.message}</p>
           <p className="muted">{c.views_used} of {c.view_limit} views</p>
           {c.reports > 0 && <p className="error">{c.reports} report(s): {c.reasons}</p>}
+          {c.earlier > 0 && <p className="muted">{c.earlier} of these were first sent before the latest submission.</p>}
           <CampaignActions id={c.id} name={c.name} actions={['takedown']} />
         </article>
       ))}
