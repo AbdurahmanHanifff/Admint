@@ -11,10 +11,10 @@ export const POST = post(async (body, request) => {
   // Tight per address-and-email, looser per email, so a stranger cannot easily lock someone out.
   await rateLimit(`login:${ip}:${email}`, 10, 900);
   await rateLimit(`login-email:${email}`, 50, 900);
-  const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
+  const password = typeof body.password === 'string' && body.password.length <= 200 ? body.password : '';
   const user = (await db().query('SELECT id, password_hash, role FROM users WHERE email=$1', [email])).rows[0];
   const matches = await checkPassword(password, user?.password_hash ?? (await dummy));
   if (!user || !matches) throw new ApiError(401, 'Wrong email or password.');
-  await startSession(user.id);
+  if (!(await startSession(user.id, user.password_hash))) throw new ApiError(401, 'Wrong email or password.');
   return { role: user.role as string };
 });

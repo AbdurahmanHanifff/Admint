@@ -14,7 +14,14 @@ export default function CampaignForm({ draft }: { draft?: Draft }) {
     const form = event.currentTarget;
     setBusy(true);
     try {
-      await send('/api/campaigns', { ...Object.fromEntries(new FormData(form)), id: draft?.id });
+      const fields = Object.fromEntries(new FormData(form));
+      await send('/api/campaigns', {
+        ...fields,
+        durationSeconds: Number(fields.durationSeconds),
+        rewardPoints: Number(fields.rewardPoints),
+        viewLimit: Number(fields.viewLimit),
+        id: draft?.id,
+      });
       if (!draft) form.reset();
       setStatus(draft ? 'Changes saved.' : 'Draft saved. Submit it for review below.');
       router.refresh();

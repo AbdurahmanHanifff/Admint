@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 /** A fresh nonce per page, so injected inline scripts cannot run. */
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
+  const botCheck = process.env.TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET_KEY ? ' https://challenges.cloudflare.com' : '';
   const policy = [
     "default-src 'self'",
     "base-uri 'self'",
@@ -11,9 +12,10 @@ export function middleware(request: NextRequest) {
     "object-src 'none'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    "style-src 'self' 'unsafe-inline'",
+    `style-src 'self' 'nonce-${nonce}'`,
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
-    "connect-src 'self'",
+    `connect-src 'self'${botCheck}`,
+    `frame-src 'self'${botCheck}`,
   ].join('; ');
   const headers = new Headers(request.headers);
   headers.set('content-security-policy', policy);

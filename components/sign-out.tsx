@@ -2,5 +2,14 @@
 import { send } from '../lib/client';
 
 export default function SignOut() {
-  return <button className="link" onClick={() => send('/api/auth/logout').finally(() => window.location.assign('/'))}>Sign out</button>;
+  async function signOut() {
+    try {
+      await send('/api/auth/logout');
+    } catch {
+      // The server clears the browser cookie even when session revocation fails.
+    } finally {
+      window.location.assign('/');
+    }
+  }
+  return <button className="link" onClick={signOut}>Sign out</button>;
 }

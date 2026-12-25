@@ -1,7 +1,7 @@
 name: AdMint CI
 on:
   push:
-    branches: [main, development, "feature/**"]
+    branches: [main, development, "feature/**", "hardening/**"]
   pull_request:
     branches: [main, development]
 permissions:
@@ -15,27 +15,31 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16.16
         env:
           POSTGRES_PASSWORD: ci-only
         ports: ['5432:5432']
         options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U postgres -d postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:ci-only@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
-      - run: npm install --no-audit --no-fund
+          node-version: 26
+      - run: npm ci --no-audit --no-fund
       - run: npm run verify
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
       - run: npm run db:migrate
+        env:
+          MIGRATION_DATABASE_URL: postgres://postgres:ci-only@localhost:5432/postgres
       - run: sh scripts/test-app-role.sh
+      - run: sh scripts/test-hosted-owner.sh
       - run: npm run test:e2e
         env:
           APP_DATABASE_URL: postgres://admint_app:ci-only@localhost:5432/postgres
+          CLIENT_IP_HEADER: x-test-client-ip
       - run: npm audit --audit-level=high

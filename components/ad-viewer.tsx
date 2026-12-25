@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { send } from '../lib/client';
 
 type Offer = { id: string; name: string; reward_points: number; duration_seconds: number };
@@ -12,13 +12,24 @@ export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
   const [left, setLeft] = useState(0);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  // Counts down only while the tab is visible. The server enforces the minimum time separately.
+  // The pressed button disappears when an ad opens, so move focus to the ad.
   useEffect(() => {
-    if (!view || left <= 0) return;
-    const timer = setInterval(() => { if (!document.hidden) setLeft((n) => n - 1); }, 1000);
+    setReporting(false);
+    if (view) heading.current?.focus();
+  }, [view]);
+
+  // Keep one timer per active view instead of recreating an interval on every tick.
+  // The server independently enforces the minimum duration and never trusts this countdown.
+  useEffect(() => {
+    if (!view) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) setLeft((n) => Math.max(0, n - 1));
+    }, 1000);
     return () => clearInterval(timer);
-  }, [view, left]);
+  }, [view]);
 
   async function start(campaignId: string) {
     setStatus('');
@@ -33,9 +44,11 @@ export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
     setBusy(false);
   }
 
-  async function report() {
-    const reason = window.prompt('What is wrong with this ad?')?.trim();
+  async function report(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const reason = String(new FormData(event.currentTarget).get('reason')).trim();
     if (!view || !reason) return;
+    setBusy(true);
     try {
       await send('/api/campaigns/report', { id: view.campaignId, reason });
       setStatus('Thank you. An admin will review it.');
@@ -43,6 +56,7 @@ export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
     } catch (e) {
       setStatus((e as Error).message);
     }
+    setBusy(false);
   }
 
   async function claim() {
@@ -61,14 +75,23 @@ export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
 
   return (
     <section className="panel">
-      <h2>{view ? `Sponsored: ${view.name}` : 'Available campaigns'}</h2>
+      <h2 ref={heading} tabIndex={-1}>{view ? `Sponsored: ${view.name}` : 'Available campaigns'}</h2>
       {view ? (
         <>
           <p className="ad">{view.message}</p>
-          {view.link && <p><a href={view.link} target="_blank" rel="noopener noreferrer sponsored">Visit sponsor</a></p>}
+          {view.link && <p><a href={view.link} target="_blank" rel="noopener noreferrer sponsored">Visit sponsor</a> <span className="muted">({new URL(view.link).hostname})</span></p>}
           <button className="button" disabled={busy || left > 0} onClick={claim}>{left > 0 ? `Claim in ${left}s` : 'Claim points'}</button>{' '}
           <button className="button secondary" onClick={() => setView(null)}>Close</button>
-          <p><button className="link" onClick={report}>Report this ad</button></p>
+          <p className="sr-only" role="status">{left > 0 ? '' : 'Ready to claim.'}</p>
+          {reporting ? (
+            <form onSubmit={report}>
+              <label>What is wrong with this ad?<textarea name="reason" required maxLength={200} rows={3} autoFocus /></label>
+              <button className="button" disabled={busy}>Send report</button>
+              <button type="button" className="button secondary" onClick={() => setReporting(false)}>Cancel</button>
+            </form>
+          ) : (
+            <p><button className="link" onClick={() => setReporting(true)}>Report this ad</button></p>
+          )}
         </>
       ) : campaigns.length === 0 ? (
         <p className="muted">Nothing to watch right now. Check back later.</p>
@@ -76,7 +99,7 @@ export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
         campaigns.map((c) => (
           <p key={c.id} className="row">
             <span><b>{c.name}</b> · {c.duration_seconds}s · +{c.reward_points}</span>
-            <button className="button" disabled={busy} onClick={() => start(c.id)}>Watch</button>
+            <button className="button" disabled={busy} onClick={() => start(c.id)} aria-label={`Watch ${c.name}`}>Watch</button>
           </p>
         ))
       )}

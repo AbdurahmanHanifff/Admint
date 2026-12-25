@@ -1,54 +1,13 @@
-'use client';
-import { useState, type FormEvent } from 'react';
-import { send } from '../../lib/client';
+import { redirect } from 'next/navigation';
+import LoginForm from '../../components/login-form';
+import { botSiteKey } from '../../lib/bot-check';
+import { currentUser } from '../../lib/auth';
+import { homeFor } from '../../lib/rules';
 
-export default function Login() {
-  const [signup, setSignup] = useState(false);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [recovery, setRecovery] = useState<{ code: string; next: string } | null>(null);
+export const metadata = { title: 'Sign in' };
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError('');
-    setBusy(true);
-    try {
-      const { role, recoveryCode } = await send<{ role: string; recoveryCode?: string }>(`/api/auth/${signup ? 'signup' : 'login'}`, Object.fromEntries(new FormData(event.currentTarget)));
-      const next = role === 'admin' ? '/admin' : role === 'advertiser' ? '/advertise' : '/earn';
-      if (recoveryCode) setRecovery({ code: recoveryCode, next });
-      else window.location.assign(next);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  }
-
-  if (recovery) {
-    return (
-      <section className="panel narrow">
-        <h1>Save your recovery code</h1>
-        <p>This is the only way to reset a forgotten password. It is shown once.</p>
-        <p className="code">{recovery.code}</p>
-        <a className="button" href={recovery.next}>I saved it</a>
-      </section>
-    );
-  }
-
-  return (
-    <section className="panel narrow">
-      <h1>{signup ? 'Create account' : 'Sign in'}</h1>
-      <form method="post" onSubmit={submit}>
-        <label>Email<input name="email" type="email" required autoComplete="email" /></label>
-        <label>Password<input name="password" type="password" required minLength={signup ? 10 : 1} maxLength={200} autoComplete={signup ? 'new-password' : 'current-password'} /></label>
-        {signup && <label>I am a<select name="role"><option value="viewer">Viewer</option><option value="advertiser">Advertiser</option></select></label>}
-        <button className="button" disabled={busy}>{signup ? 'Create account' : 'Sign in'}</button>
-      </form>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="link" onClick={() => { setSignup(!signup); setError(''); }}>
-        {signup ? 'I already have an account' : 'Create a new account'}
-      </button>
-      {!signup && <p><a href="/recover">Forgot password?</a></p>}
-      {signup && <p className="muted">See what we store in the <a href="/privacy">privacy notice</a>.</p>}
-    </section>
-  );
+export default async function Login() {
+  const user = await currentUser();
+  if (user) redirect(homeFor(user.role));
+  return <LoginForm siteKey={botSiteKey()} />;
 }

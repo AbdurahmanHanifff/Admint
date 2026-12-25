@@ -5,13 +5,15 @@ import { db } from '../../lib/db';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'Review queue' };
+
 export default async function Admin() {
   const user = await currentUser();
   if (!user) redirect('/login');
   if (user.role !== 'admin') notFound();
   const [{ rows }, live, activity] = await Promise.all([db().query(
-    `SELECT c.id, c.name, c.message, c.link, c.duration_seconds, c.reward_points, c.view_limit, u.email
-     FROM campaigns c JOIN users u ON u.id=c.owner_id WHERE c.status='review' ORDER BY c.created_at LIMIT 100`,
+    `SELECT c.id, c.name, c.message, c.link, c.duration_seconds, c.reward_points, c.view_limit, c.revision, u.email
+     FROM campaigns c JOIN users u ON u.id=c.owner_id WHERE c.status='review' ORDER BY coalesce(c.submitted_at, c.created_at) LIMIT 100`,
   ), db().query(
     `SELECT c.id, c.name, c.message, c.status, c.views_used, c.view_limit,
             (SELECT count(*)::int FROM campaign_reports r WHERE r.campaign_id=c.id) AS reports,
@@ -31,8 +33,8 @@ export default async function Admin() {
         <article key={c.id} className="item">
           <b>{c.name}</b> · {c.email}
           <p className="ad">{c.message}</p>
-          <p className="muted">{c.link ?? 'No link'} · {c.duration_seconds}s · {c.reward_points} points · {c.view_limit} views</p>
-          <CampaignActions id={c.id} actions={['approve', 'reject']} />
+          <p className="muted">{c.link ? <a href={c.link} target="_blank" rel="noopener noreferrer">{c.link}</a> : 'No link'} · {c.duration_seconds}s · {c.reward_points} points · {c.view_limit} views</p>
+          <CampaignActions id={c.id} name={c.name} revision={c.revision} actions={['approve', 'reject']} />
         </article>
       ))}
     </section>
@@ -45,7 +47,7 @@ export default async function Admin() {
           <p className="ad">{c.message}</p>
           <p className="muted">{c.views_used} of {c.view_limit} views</p>
           {c.reports > 0 && <p className="error">{c.reports} report(s): {c.reasons}</p>}
-          <CampaignActions id={c.id} actions={['takedown']} />
+          <CampaignActions id={c.id} name={c.name} actions={['takedown']} />
         </article>
       ))}
     </section>

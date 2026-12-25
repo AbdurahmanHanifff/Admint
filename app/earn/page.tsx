@@ -1,10 +1,14 @@
 import { redirect } from 'next/navigation';
 import AdViewer from '../../components/ad-viewer';
+import ConfirmBanner from '../../components/confirm-banner';
 import { currentUser } from '../../lib/auth';
 import { db } from '../../lib/db';
+import { mailEnabled } from '../../lib/mail';
 import { DAILY_VIEW_CAP } from '../../lib/rules';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = { title: 'Earn' };
 
 export default async function Earn() {
   const user = await currentUser();
@@ -27,9 +31,10 @@ export default async function Earn() {
   ]);
   return (
     <>
+      {mailEnabled() && !user.verified && <ConfirmBanner />}
       <section className="panel">
         <span className="pill">Not money · Not redeemable</span>
-        <p className="stat">{balance.rows[0].total} test points</p>
+        <h1 className="stat">{balance.rows[0].total} test points</h1>
         <p className="muted">Up to {DAILY_VIEW_CAP} views a day, once per campaign.</p>
       </section>
       <AdViewer campaigns={available.rows} />

@@ -1,11 +1,14 @@
 import { randomBytes } from 'node:crypto';
-import { ApiError, post, rateLimit, requireUser, text } from '../../../../lib/api';
+import { ApiError, clientIp, post, rateLimit, requireUser, text } from '../../../../lib/api';
 import { db } from '../../../../lib/db';
 import { EVM_NETWORKS, isEvmAddress } from '../../../../lib/wallet';
 
 export const POST = post(async (body, request) => {
   const user = await requireUser('viewer', 'advertiser', 'admin');
   await rateLimit(`wallet:${user.id}`, 20, 3600);
+  const ip = clientIp(request);
+  // Bound challenge-row creation across account farms sharing one trusted network.
+  if (ip !== 'local') await rateLimit(`wallet-challenge-ip:${ip}`, 60, 3600);
   const address = text(body, 'address', 42, 42);
   if (!isEvmAddress(address)) throw new ApiError(400, 'Invalid address.');
   const chainHex = text(body, 'chainId', 12);
@@ -17,7 +20,7 @@ export const POST = post(async (body, request) => {
     `${domain} asks you to prove you control this wallet.`,
     'This is not a transaction and costs nothing.',
     '',
-    `Account: ${user.email}`,
+    'Purpose: Link this wallet to your signed-in AdMint account.',
     `Address: ${address.toLowerCase()}`,
     `Chain ID: ${Number(chainHex)}`,
     `Nonce: ${randomBytes(16).toString('hex')}`,

@@ -1,32 +1,44 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { send } from '../lib/client';
 
-export default function CampaignActions({ id, actions }: { id: string; actions: string[] }) {
+export default function CampaignActions({ id, name, revision, actions }: { id: string; name: string; revision?: number; actions: string[] }) {
   const router = useRouter();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  async function run(action: string) {
+  const [asking, setAsking] = useState('');
+  async function run(action: string, reason?: string) {
     setError('');
-    let reason: string | undefined;
-    if (action === 'reject' || action === 'takedown') {
-      reason = window.prompt('Reason shown to the advertiser:')?.trim();
-      if (!reason) return;
-    }
     setBusy(true);
     try {
-      await send('/api/campaigns/status', { id, action, reason });
+      await send('/api/campaigns/status', { id, action, reason, revision });
+      setAsking('');
       router.refresh();
     } catch (e) {
       setError((e as Error).message);
     }
     setBusy(false);
   }
+  const label = (a: string) => a[0].toUpperCase() + a.slice(1);
+  const needsReason = (a: string) => a === 'reject' || a === 'takedown';
+  function submitReason(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const reason = String(new FormData(event.currentTarget).get('reason')).trim();
+    if (reason) run(asking, reason);
+  }
   return (
-    <p>
-      {actions.map((a) => <button key={a} disabled={busy} className={`button ${a === 'reject' || a === 'pause' || a === 'takedown' ? 'secondary' : ''}`} onClick={() => run(a)}>{a[0].toUpperCase() + a.slice(1)}</button>)}
-      {error && <span className="error" role="alert"> {error}</span>}
-    </p>
+    <div className="actions">
+      {asking ? (
+        <form onSubmit={submitReason}>
+          <label>Reason shown to the advertiser<textarea name="reason" required maxLength={200} rows={2} autoFocus /></label>
+          <button className="button" disabled={busy}>Confirm {asking}</button>
+          <button type="button" className="button secondary" onClick={() => setAsking('')}>Cancel</button>
+        </form>
+      ) : (
+        actions.map((a) => <button key={a} disabled={busy} className={`button ${needsReason(a) || a === 'pause' ? 'secondary' : ''}`} onClick={() => (needsReason(a) ? setAsking(a) : run(a))} aria-label={`${label(a)} ${name}`}>{label(a)}</button>)
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
   );
 }

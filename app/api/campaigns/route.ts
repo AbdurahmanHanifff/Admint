@@ -4,8 +4,20 @@ import { db } from '../../../lib/db';
 export const POST = post(async (body) => {
   const user = await requireUser('advertiser');
   await rateLimit(`campaign:${user.id}`, 30, 3600);
-  const link = typeof body.link === 'string' && body.link.trim() ? text(body, 'link', 300) : null;
-  if (link && !(link.startsWith('https://') && URL.canParse(link))) throw new ApiError(400, 'Link must start with https://');
+  let link: string | null = null;
+  if (typeof body.link === 'string' && body.link.trim()) {
+    const candidate = text(body, 'link', 300);
+    let destination: URL;
+    try {
+      destination = new URL(candidate);
+    } catch {
+      throw new ApiError(400, 'Link must be a valid HTTPS URL.');
+    }
+    if (destination.protocol !== 'https:' || !destination.hostname || destination.username || destination.password) {
+      throw new ApiError(400, 'Link must be a valid HTTPS URL without embedded credentials.');
+    }
+    link = destination.toString();
+  }
   const values = [text(body, 'name', 80), text(body, 'message', 500), link,
     integer(body, 'durationSeconds', 5, 120), integer(body, 'rewardPoints', 1, 100), integer(body, 'viewLimit', 1, 100000)];
   if (body.id) {

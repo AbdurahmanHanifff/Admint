@@ -1,6 +1,6 @@
 import { ApiError, clientIp, newPassword, post, rateLimit, text } from '../../../../lib/api';
 import { hashCode, hashPassword, issueRecoveryCode, startSession } from '../../../../lib/auth';
-import { db } from '../../../../lib/db';
+import { transaction } from '../../../../lib/db';
 
 export const POST = post(async (body, request) => {
   const email = text(body, 'email', 200, 3).toLowerCase();
@@ -10,13 +10,17 @@ export const POST = post(async (body, request) => {
   await rateLimit(`recover-email:${email}`, 30, 3600);
   const code = text(body, 'code', 40);
   const hash = await hashPassword(newPassword(body));
-  // Clearing the code in the same statement makes it single-use.
-  const user = (await db().query(
-    'UPDATE users SET password_hash=$1, recovery_hash=NULL WHERE email=$2 AND recovery_hash=$3 AND closed_at IS NULL RETURNING id',
-    [hash, email, hashCode(code)],
-  )).rows[0];
-  if (!user) throw new ApiError(401, 'That email and recovery code do not match.');
-  await db().query('DELETE FROM sessions WHERE user_id=$1', [user.id]);
-  await startSession(user.id);
-  return { recoveryCode: await issueRecoveryCode(user.id) };
+  // One transaction: the reset, the sign-outs and the new code all happen, or none do.
+  const { userId, recoveryCode } = await transaction(async (client) => {
+    const result = await client.query<{ user_id: string | null }>(
+      'SELECT public.consume_user_recovery_code($1, $2, $3) AS user_id',
+      [email, hashCode(code), hash],
+    );
+    const userId = result.rows[0]?.user_id;
+    if (!userId) throw new ApiError(401, 'That email and recovery code do not match.');
+    await client.query('DELETE FROM sessions WHERE user_id=$1', [userId]);
+    return { userId, recoveryCode: await issueRecoveryCode(userId, client) };
+  });
+  if (!(await startSession(userId, hash))) throw new ApiError(401, 'Recovery was superseded. Use the latest recovery code.');
+  return { recoveryCode };
 });

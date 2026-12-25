@@ -1,12 +1,16 @@
 import { redirect } from 'next/navigation';
 import CampaignActions from '../../components/campaign-actions';
 import CampaignForm, { type Draft } from '../../components/campaign-form';
+import ConfirmBanner from '../../components/confirm-banner';
 import { currentUser } from '../../lib/auth';
 import { db } from '../../lib/db';
+import { mailEnabled } from '../../lib/mail';
 
 export const dynamic = 'force-dynamic';
 
 const NEXT: Record<string, string[]> = { draft: ['submit'], approved: ['pause'], paused: ['resume'], rejected: ['revise'] };
+
+export const metadata = { title: 'My campaigns' };
 
 export default async function Advertise() {
   const user = await currentUser();
@@ -18,19 +22,20 @@ export default async function Advertise() {
   );
   return (
     <>
+      {mailEnabled() && !user.verified && <ConfirmBanner />}
       <section className="panel narrow"><h1>New campaign</h1><p className="muted">Test mode: nothing is billed.</p><CampaignForm /></section>
       <section className="panel">
         <h2>My campaigns</h2>
         {rows.length === 0 && <p className="muted">No campaigns yet.</p>}
         {rows.map((c) => (
           <article key={c.id} className="item">
-            <b>{c.name}</b> <span className="pill">{c.status}</span>
+            <b>{c.name}</b> <span className="pill">{c.views_used >= c.view_limit && (c.status === 'approved' || c.status === 'paused') ? 'completed' : c.status}</span>
             <p className="muted">{c.views_used} of {c.view_limit} views · {c.reward_points} points each</p>
             <p className="ad">{c.message}</p>
             {c.status === 'rejected' && c.review_note && <p className="error">Rejected: {c.review_note}</p>}
             <progress value={c.views_used} max={c.view_limit} aria-label={`Views used for ${c.name}`} />
             {c.status === 'draft' && <details><summary>Edit</summary><CampaignForm draft={c as Draft} /></details>}
-            <CampaignActions id={c.id} actions={NEXT[c.status] ?? []} />
+            <CampaignActions id={c.id} name={c.name} actions={c.views_used >= c.view_limit ? [] : (NEXT[c.status] ?? [])} />
           </article>
         ))}
       </section>

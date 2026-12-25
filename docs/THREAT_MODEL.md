@@ -1,7 +1,7 @@
 # AdMint Prototype Threat Model
 
 ## Scope and status
-This threat model covers the demo repository and the planned reward marketplace. The UI is a prototype; the API, payment rails, real ledger, authentication and ad-serving system are not implemented. Treat every browser-originated value as untrusted.
+This threat model covers the current AdMint test-mode application and the planned reward marketplace. The repository implements basic accounts and sessions, campaign moderation, server-enforced viewing timers, a non-redeemable test-point ledger, and message-signature wallet verification. It does not implement paid ad-provider delivery, advertiser billing, redeemable balances, deposits, or cryptocurrency payouts. The prototype has not had an independent security audit; treat every browser-originated value as untrusted.
 
 ## Assets to protect before launch
 - Advertiser deposits, budgets and campaign balances
@@ -32,3 +32,10 @@ This threat model covers the demo repository and the planned reward marketplace.
 
 ## Launch gates
 No real ads, points redeemable for value, advertiser deposits, or crypto payouts until authentication, server APIs, secure ledger, provider integrations, legal approval, independent security review, production CI, monitoring, incident response and end-to-end tests are complete. This document is planning guidance, not proof that mitigations exist.
+
+
+## Trusted client IP configuration
+`CLIENT_IP_HEADER` may only be configured for a reverse proxy that overwrites the header with the real client address. Never trust a client-supplied forwarding header. Vercel uses its platform-provided `x-vercel-forwarded-for`; other hosts default to no IP-based limit until an explicitly trusted header is configured.
+
+
+- Email-link token hashes are not readable by the hosted runtime role. It can read only the user, purpose and expiry columns needed for cleanup; verification and reset consume hashes inside narrowly scoped security-definer functions. This reduces the impact of an accidental query exposure.

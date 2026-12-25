@@ -1,9 +1,12 @@
 import { verifyMessage } from 'viem';
-import { ApiError, post, requireUser, text, uuid } from '../../../../lib/api';
+import { ApiError, clientIp, post, rateLimit, requireUser, text, uuid } from '../../../../lib/api';
 import { db, transaction } from '../../../../lib/db';
 
-export const POST = post(async (body) => {
+export const POST = post(async (body, request) => {
   const user = await requireUser('viewer', 'advertiser', 'admin');
+  await rateLimit(`wallet-verify:${user.id}`, 20, 3600);
+  const ip = clientIp(request);
+  if (ip !== 'local') await rateLimit(`wallet-verify-ip:${ip}`, 60, 3600);
   const id = uuid(body, 'challengeId');
   const signature = text(body, 'signature', 200) as `0x${string}`;
   // Consume first: each challenge gets exactly one attempt.

@@ -1,16 +1,15 @@
-import { ApiError, clientIp, post, rateLimit, requireUser, uuid } from '../../../../lib/api';
-import { transaction } from '../../../../lib/db';
-import { DAILY_VIEW_CAP } from '../../../../lib/rules';
+import { ApiError, clientIp, post, rateLimit, requireUser, requireVerified, uuid } from '../../../../lib/api';
+import { lockUser, transaction } from '../../../../lib/db';
+import { DAILY_VIEW_CAP, EARN_PER_ADDRESS } from '../../../../lib/rules';
 
 export const POST = post(async (body, request) => {
   const user = await requireUser('viewer');
+  requireVerified(user);
   const viewId = uuid(body, 'viewId');
-  // Slows reward farming with many accounts from one address. Not full fraud protection.
   const ip = clientIp(request);
-  if (ip !== 'local') await rateLimit(`earn-ip:${ip}`, 60, 86400);
   return transaction(async (client) => {
-    // Lock the user so parallel completions cannot slip past the daily cap.
-    await client.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [user.id]);
+    // One claim at a time per user, so parallel completions cannot slip past the daily cap.
+    await lockUser(client, user.id);
     const view = (await client.query(
       `SELECT v.campaign_id, v.completed_at, v.view_day = (now() AT TIME ZONE 'utc')::date AS today,
               -- Time counts from the start or the previous reward, whichever is later, so ads cannot be watched in parallel.
@@ -35,6 +34,9 @@ export const POST = post(async (body, request) => {
       [view.campaign_id],
     );
     if (!budget.rowCount) throw new ApiError(409, 'That campaign has ended or been paused.');
+    // Slows reward farming with many accounts from one address. Only rewards count, and the ceiling
+    // leaves room for people who share an address. Not full fraud protection.
+    if (ip !== 'local') await rateLimit(`earn-ip:${ip}`, EARN_PER_ADDRESS, 86400, client);
     const points = budget.rows[0].reward_points as number;
     await client.query('UPDATE ad_views SET completed_at=now() WHERE id=$1', [viewId]);
     await client.query('INSERT INTO point_ledger (user_id, view_id, points) VALUES ($1,$2,$3)', [user.id, viewId, points]);
