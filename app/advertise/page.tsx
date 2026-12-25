@@ -8,7 +8,7 @@ import { mailEnabled } from '../../lib/mail';
 
 export const dynamic = 'force-dynamic';
 
-const NEXT: Record<string, string[]> = { draft: ['submit'], approved: ['pause'], paused: ['resume'], rejected: ['revise'] };
+const NEXT: Record<string, string[]> = { draft: ['submit'], review: ['withdraw'], approved: ['pause'], paused: ['resume'], rejected: ['revise'] };
 
 export const metadata = { title: 'My campaigns' };
 
@@ -32,7 +32,7 @@ export default async function Advertise() {
             <b>{c.name}</b> <span className="pill">{c.views_used >= c.view_limit && (c.status === 'approved' || c.status === 'paused') ? 'completed' : c.status}</span>
             <p className="muted">{c.views_used} of {c.view_limit} views · {c.reward_points} points each</p>
             <p className="ad">{c.message}</p>
-            {c.status === 'rejected' && c.review_note && <p className="error">Rejected: {c.review_note}</p>}
+            {(c.status === 'rejected' || c.status === 'draft') && c.review_note && <p className="error">{c.status === 'draft' ? 'Rejected before: ' : 'Rejected: '}{c.review_note}</p>}
             <progress value={c.views_used} max={c.view_limit} aria-label={`Views used for ${c.name}`} />
             {c.status === 'draft' && <details><summary>Edit</summary><CampaignForm draft={c as Draft} /></details>}
             <CampaignActions id={c.id} name={c.name} actions={c.views_used >= c.view_limit ? [] : (NEXT[c.status] ?? [])} />

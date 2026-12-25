@@ -1,12 +1,12 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { send } from '../lib/client';
+import { Refused, send } from '../lib/client';
 
 type Offer = { id: string; name: string; reward_points: number; duration_seconds: number };
 type View = { viewId: string; campaignId: string; name: string; message: string; link: string | null; durationSeconds: number };
 
-export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
+export default function AdViewer({ campaigns, limitReached }: { campaigns: Offer[]; limitReached: boolean }) {
   const router = useRouter();
   const [view, setView] = useState<View | null>(null);
   const [left, setLeft] = useState(0);
@@ -40,6 +40,9 @@ export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
       setLeft(next.durationSeconds);
     } catch (e) {
       setStatus((e as Error).message);
+      // The list may be out of date, for example when a campaign has just ended.
+      // Not after a network or server fault: a failed refresh would lose the page.
+      if (e instanceof Refused) router.refresh();
     }
     setBusy(false);
   }
@@ -69,6 +72,7 @@ export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
       router.refresh();
     } catch (e) {
       setStatus((e as Error).message);
+      if (e instanceof Refused) router.refresh();
     }
     setBusy(false);
   }
@@ -93,6 +97,8 @@ export default function AdViewer({ campaigns }: { campaigns: Offer[] }) {
             <p><button className="link" onClick={() => setReporting(true)}>Report this ad</button></p>
           )}
         </>
+      ) : limitReached ? (
+        <p className="muted">You have used all your views for today. Come back after midnight UTC.</p>
       ) : campaigns.length === 0 ? (
         <p className="muted">Nothing to watch right now. Check back later.</p>
       ) : (

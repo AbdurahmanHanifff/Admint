@@ -331,6 +331,20 @@ test('signup takes real email addresses and the wallet message has real line bre
   assert.ok(!message.includes(email), 'wallet challenge must not disclose the account email');
 });
 
+test('an advertiser can withdraw a submission, and it cannot then be approved', async () => {
+  const owner = await account('withdraw', 'advertiser');
+  const id = (await owner('/api/campaigns', draft)).body.id;
+  const set = (who, action, extra = {}) => who('/api/campaigns/status', { id, action, ...extra });
+  assert.equal((await set(owner, 'withdraw')).status, 409, 'a draft has nothing to withdraw');
+  assert.equal((await set(owner, 'submit')).status, 200);
+  assert.equal((await set(advertiser, 'withdraw')).status, 409, "someone else's campaign");
+  assert.deepEqual((await set(owner, 'withdraw')).body, { status: 'draft' });
+  assert.equal((await set(admin, 'approve', { revision: 1 })).status, 409);
+  assert.equal((await set(owner, 'submit')).status, 200);
+  assert.equal((await set(admin, 'approve', { revision: 1 })).status, 409, 'the earlier submission is stale');
+  assert.equal((await set(admin, 'approve', { revision: 2 })).status, 200);
+});
+
 test('signed-in people are sent from the sign-in page to their own area', async () => {
   await db.query('DELETE FROM rate_limits');
   for (const [role, home] of [['viewer', '/earn'], ['advertiser', '/advertise']]) {

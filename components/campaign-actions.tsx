@@ -20,7 +20,7 @@ export default function CampaignActions({ id, name, revision, actions }: { id: s
     }
     setBusy(false);
   }
-  const label = (a: string) => a[0].toUpperCase() + a.slice(1);
+  const label = (a: string) => (a === 'takedown' ? 'Take down' : a[0].toUpperCase() + a.slice(1));
   const needsReason = (a: string) => a === 'reject' || a === 'takedown';
   function submitReason(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,11 +32,11 @@ export default function CampaignActions({ id, name, revision, actions }: { id: s
       {asking ? (
         <form onSubmit={submitReason}>
           <label>Reason shown to the advertiser<textarea name="reason" required maxLength={200} rows={2} autoFocus /></label>
-          <button className="button" disabled={busy}>Confirm {asking}</button>
+          <button className="button" disabled={busy}>Confirm {label(asking).toLowerCase()}</button>
           <button type="button" className="button secondary" onClick={() => setAsking('')}>Cancel</button>
         </form>
       ) : (
-        actions.map((a) => <button key={a} disabled={busy} className={`button ${needsReason(a) || a === 'pause' ? 'secondary' : ''}`} onClick={() => (needsReason(a) ? setAsking(a) : run(a))} aria-label={`${label(a)} ${name}`}>{label(a)}</button>)
+        actions.map((a) => <button key={a} disabled={busy} className={`button ${needsReason(a) || a === 'pause' || a === 'withdraw' ? 'secondary' : ''}`} onClick={() => (needsReason(a) ? setAsking(a) : run(a))} aria-label={`${label(a)} ${name}`}>{label(a)}</button>)
       )}
       {error && <p className="error" role="alert">{error}</p>}
     </div>

@@ -5,9 +5,9 @@ import RecoveryCode from './recovery-code';
 import { homeFor } from '../lib/rules';
 import { send } from '../lib/client';
 
-export default function LoginForm({ siteKey }: { siteKey?: string }) {
+export default function LoginForm({ siteKey, startWithSignup }: { siteKey?: string; startWithSignup: boolean }) {
   const [attempt, setAttempt] = useState(0);
-  const [signup, setSignup] = useState(false);
+  const [signup, setSignup] = useState(startWithSignup);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [recovery, setRecovery] = useState<{ code: string; next: string } | null>(null);

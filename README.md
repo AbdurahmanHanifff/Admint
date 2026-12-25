@@ -4,7 +4,7 @@ AdMint is an advertiser-funded rewards marketplace built with Next.js, TypeScrip
 
 ## What works
 - Email and password accounts (viewer, advertiser, admin)
-- Advertisers draft, submit, pause and resume campaigns; admins approve, reject with a reason, or take down live campaigns; viewers can report an ad
+- Advertisers draft, submit, withdraw, pause and resume campaigns; admins approve, reject with a reason, or take down live campaigns; viewers can report an ad
 - Viewers read a sponsored message for a server-enforced minimum time and earn test points (once per campaign per day, 20 views a day)
 - Append-only point ledger and view limits that cannot be overspent
 - Wallet ownership verification by signed message (Ethereum, Polygon, Arbitrum One, Base; ordinary wallets only, not smart-contract wallets)
@@ -30,7 +30,7 @@ Set the restricted `admint_app` `DATABASE_URL` and `APP_ORIGIN` on the host. Run
 npm run verify && npm test && npm run typecheck && npm run build
 # end-to-end tests: use a throwaway database
 export MIGRATION_DATABASE_URL="$DATABASE_URL"
-npm run db:migrate && CLIENT_IP_HEADER=x-test-client-ip npm run test:e2e
+npm run db:migrate && sh scripts/test-app-role.sh && sh scripts/test-hosted-owner.sh && CLIENT_IP_HEADER=x-test-client-ip npm run test:e2e
 ```
 
 ## Known limits

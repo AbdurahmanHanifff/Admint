@@ -12,14 +12,14 @@ export const metadata = { title: 'Account' };
 export default async function Account() {
   const user = await currentUser();
   if (!user) redirect('/login');
-  const admins = await db().query("SELECT count(*)::int AS total FROM users WHERE role='admin' AND closed_at IS NULL");
-  const activeAdmins = admins.rows[0].total as number;
+  // Only an admin can be the last admin, so other accounts skip the count.
+  const onlyAdmin = user.role === 'admin' && (await db().query("SELECT count(*)::int AS total FROM users WHERE role='admin' AND closed_at IS NULL")).rows[0].total <= 1;
   return (
     <div className="narrow">
       <h1>Account</h1>
       {mailEnabled() && !user.verified && <ConfirmBanner />}
       <p>{user.email} · {user.role}</p>
-      <AccountForms canCloseAccount={user.role !== 'admin' || activeAdmins > 1} />
+      <AccountForms canCloseAccount={!onlyAdmin} />
     </div>
   );
 }
