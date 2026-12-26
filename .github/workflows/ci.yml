@@ -1,7 +1,7 @@
 name: AdMint CI
 on:
   push:
-    branches: [main, development, "feature/**", "hardening/**"]
+    branches: [main, development, "feature/**", "feat/**", "hardening/**"]
   pull_request:
     branches: [main, development]
 permissions:
