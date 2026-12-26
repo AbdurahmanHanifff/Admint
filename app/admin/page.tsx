@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import CampaignActions from '../../components/campaign-actions';
+import PaymentActions from '../../components/payment-actions';
 import { currentUser } from '../../lib/auth';
 import { db } from '../../lib/db';
 
@@ -11,7 +12,11 @@ export default async function Admin() {
   const user = await currentUser();
   if (!user) redirect('/login');
   if (user.role !== 'admin') notFound();
-  const [{ rows }, live, activity] = await Promise.all([db().query(
+  const [payments, { rows }, live, activity] = await Promise.all([db().query(
+    `SELECT p.id, p.amount_gyd, p.reference, p.status, u.email FROM sponsor_payments p JOIN users u ON u.id=p.owner_id
+     WHERE p.status IN ('pending','received')
+     ORDER BY p.status='pending' DESC, CASE WHEN p.status='pending' THEN p.created_at END, p.created_at DESC LIMIT 500`,
+  ), db().query(
     `SELECT c.id, c.name, c.message, c.link, c.duration_seconds, c.reward_points, c.view_limit, c.revision, u.email
      FROM campaigns c JOIN users u ON u.id=c.owner_id WHERE c.status='review' ORDER BY coalesce(c.submitted_at, c.created_at) LIMIT 100`,
   ), db().query(
@@ -51,6 +56,17 @@ export default async function Admin() {
           {c.reports > 0 && <p className="error">{c.reports} report(s): {c.reasons}</p>}
           {c.earlier > 0 && <p className="muted">{c.earlier} of these were first sent before the latest submission.</p>}
           <CampaignActions id={c.id} name={c.name} actions={['takedown']} />
+        </article>
+      ))}
+    </section>
+    <section className="panel">
+      <h2>Payments</h2>
+      <p className="muted">Practice records only. Mark a payment received only after you find it on the bank statement.</p>
+      {payments.rows.length === 0 && <p className="muted">No payments recorded.</p>}
+      {payments.rows.map((p) => (
+        <article key={p.id} className="item">
+          <b>GY${p.amount_gyd.toLocaleString('en-US')}</b> · {p.reference} · {p.email} <span className="pill">{p.status}</span>
+          <PaymentActions id={p.id} reference={p.reference} actions={p.status === 'pending' ? ['received', 'reject'] : ['refund']} />
         </article>
       ))}
     </section>

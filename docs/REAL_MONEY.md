@@ -1,6 +1,6 @@
 # Real ads and money: decision notes (24 December 2026)
 
-Research notes, not legal advice. No payment code has been written.
+Research notes, not legal advice. The app has no payment provider and moves no money. It can keep practice records of advertiser bank payments, which an admin checks by hand.
 
 ## Guyana law comes first
 - Section 72(1) of the Guyana Compliance Commission Act No. 14 of 2023 bars unlicensed virtual asset business run for others, in or from Guyana: exchange, transfer, custody, management and related services. Section 72(3) said no licence would be issued on or before 31 December 2025. ([FIU risk assessment, public notice appendix](https://fiu.gov.gy/wp-content/uploads/2024/01/Risk-Assessment-Virtual-Assets-and-VASPs.pdf))

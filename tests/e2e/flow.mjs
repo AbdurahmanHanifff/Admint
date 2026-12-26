@@ -367,6 +367,44 @@ test('old reports are marked after a resubmission, and live campaigns stay liste
   assert.ok(page.indexOf('Reported') < page.indexOf('NewerDraft'));
 });
 
+test('drafts can be deleted by their owner, and nothing else can', async () => {
+  await db.query('DELETE FROM rate_limits');
+
+  const owner = await account('deleter', 'advertiser');
+  const id = (await owner('/api/campaigns', { ...draft, name: 'Unwanted' })).body.id;
+  const set = (who, action) => who('/api/campaigns/status', { id, action });
+  assert.equal((await set(advertiser, 'delete')).status, 409, "someone else's draft");
+  assert.equal((await set(owner, 'delete')).status, 200);
+  assert.equal((await set(owner, 'submit')).status, 409);
+  assert.equal((await owner('/api/campaigns', { ...draft, id })).status, 409, 'a deleted draft cannot be edited');
+  assert.ok(!(await owner('/advertise')).body.includes('Unwanted'));
+  assert.equal((await owner('/api/account', { action: 'close', current: 'correct-horse-battery' })).status, 200);
+  assert.equal((await db.query('SELECT status FROM campaigns WHERE id=$1', [id])).rows[0].status, 'deleted');
+});
+
+test('payment records: only an admin credits them, once, and the ledger balances', async () => {
+  await db.query('DELETE FROM rate_limits');
+  const owner = await account('payer', 'advertiser');
+  const pay = (body) => owner('/api/payments', body);
+  assert.equal((await viewer('/api/payments', { amount: 5, reference: 'x' })).status, 403);
+  assert.equal((await pay({ amount: -5, reference: 'x' })).status, 400);
+  const first = (await pay({ amount: 5000, reference: `REF-${run}` })).body.id;
+  const copy = (await pay({ amount: 5000, reference: `ref-${run}` })).body.id;
+  const set = (who, id, action, reason) => who('/api/payments/status', { id, action, reason });
+  assert.equal((await set(owner, first, 'received')).status, 403);
+  assert.equal((await set(admin, first, 'refund', 'no')).status, 409, 'nothing to refund yet');
+  const both = await Promise.all([set(admin, first, 'received'), set(admin, first, 'received')]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+  assert.equal((await set(admin, copy, 'received')).status, 409, 'same bank reference');
+  assert.ok((await owner('/advertise')).body.replaceAll('<!-- -->', '').includes('GY$5,000</b>'));
+  const sums = () => db.query('SELECT count(*)::int AS n, coalesce(sum(amount_gyd),0)::int AS total FROM money_entries WHERE payment_id=$1', [first]).then((r) => r.rows[0]);
+  assert.deepEqual(await sums(), { n: 2, total: 0 });
+  assert.equal((await set(admin, first, 'refund', 'returned')).status, 200);
+  assert.deepEqual(await sums(), { n: 4, total: 0 });
+  await assert.rejects(db.query('DELETE FROM money_entries'), /append-only/);
+  await assert.rejects(db.query("UPDATE sponsor_payments SET status='received' WHERE id=$1", [first]), /cannot go from/);
+});
+
 test('signed-in people are sent from the sign-in page to their own area', async () => {
   await db.query('DELETE FROM rate_limits');
   for (const [role, home] of [['viewer', '/earn'], ['advertiser', '/advertise']]) {

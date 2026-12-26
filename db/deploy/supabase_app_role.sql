@@ -158,3 +158,11 @@ CREATE POLICY app_access ON email_tokens TO admint_app USING (true) WITH CHECK (
 REVOKE ALL ON email_tokens FROM anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.confirm_email(text) TO admint_app;
 GRANT EXECUTE ON FUNCTION public.reset_password_with_token(text, text) TO admint_app;
+
+GRANT SELECT ON sponsor_payments, money_entries TO admint_app;
+GRANT INSERT (owner_id, amount_gyd, reference) ON sponsor_payments TO admint_app;
+GRANT UPDATE (status, note, decided_at, decided_by) ON sponsor_payments TO admint_app;
+DROP POLICY IF EXISTS app_access ON sponsor_payments;
+CREATE POLICY app_access ON sponsor_payments TO admint_app USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS app_access ON money_entries;
+CREATE POLICY app_access ON money_entries TO admint_app USING (true) WITH CHECK (true);
