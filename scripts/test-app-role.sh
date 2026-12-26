@@ -39,6 +39,8 @@ psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/010_column_level_ins
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE (email, password_hash, recovery_hash, role, closed_at) ON users TO admint_app"
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/011_secure_credential_mutations.sql
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/012_owner_only_admin_bootstrap.sql
+# Replaying 011 restores its older account-closure function, so apply the newer one again.
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f db/migrations/016_delete_drafts.sql
 # Verify that objects created after migration 008 do not regain browser/PUBLIC default ACLs.
 psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE public.admint_default_acl_test (id integer);
@@ -219,6 +221,23 @@ BEGIN
      OR has_column_privilege('admint_app', 'rate_limits', 'key', 'UPDATE')
      OR has_column_privilege('admint_app', 'campaign_reports', 'user_id', 'UPDATE') THEN
     RAISE EXCEPTION 'app role column-level update grants are missing or too broad';
+  END IF;
+END
+$$;
+SQL
+# The money ledger is written only by the database itself.
+psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 <<'SQL'
+DO $$
+BEGIN
+  IF has_table_privilege('admint_app', 'money_entries', 'INSERT')
+     OR has_any_column_privilege('admint_app', 'money_entries', 'INSERT')
+     OR has_any_column_privilege('admint_app', 'money_entries', 'UPDATE')
+     OR has_table_privilege('admint_app', 'money_entries', 'DELETE')
+     OR has_table_privilege('admint_app', 'sponsor_payments', 'DELETE')
+     OR has_column_privilege('admint_app', 'sponsor_payments', 'amount_gyd', 'UPDATE')
+     OR has_column_privilege('admint_app', 'sponsor_payments', 'status', 'INSERT')
+     OR has_table_privilege('anon', 'sponsor_payments', 'SELECT') THEN
+    RAISE EXCEPTION 'payment records have more access than intended';
   END IF;
 END
 $$;

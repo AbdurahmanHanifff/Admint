@@ -32,3 +32,4 @@ input,select,textarea{background:#0e1613;border-color:#3a4f46}
 .pill{background:#3d3214;color:#ffe29a}.error{color:#ff9b9f}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline-color:#f0ad32}
 }
+form + .item { margin-top: 1rem; }

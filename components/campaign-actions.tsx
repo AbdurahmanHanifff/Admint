@@ -36,7 +36,7 @@ export default function CampaignActions({ id, name, revision, actions }: { id: s
           <button type="button" className="button secondary" onClick={() => setAsking('')}>Cancel</button>
         </form>
       ) : (
-        actions.map((a) => <button key={a} disabled={busy} className={`button ${needsReason(a) || a === 'pause' || a === 'withdraw' ? 'secondary' : ''}`} onClick={() => (needsReason(a) ? setAsking(a) : run(a))} aria-label={`${label(a)} ${name}`}>{label(a)}</button>)
+        actions.map((a) => <button key={a} disabled={busy} className={`button ${needsReason(a) || a === 'pause' || a === 'withdraw' || a === 'delete' ? 'secondary' : ''}`} onClick={() => { if (needsReason(a)) setAsking(a); else if (a !== 'delete' || confirm(`Delete ${name}? This cannot be undone.`)) run(a); }} aria-label={`${label(a)} ${name}`}>{label(a)}</button>)
       )}
       {error && <p className="error" role="alert">{error}</p>}
     </div>

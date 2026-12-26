@@ -6,6 +6,7 @@ import { PENDING_REVIEW_CAP } from '../../../../lib/rules';
 const ACTIONS: Record<string, ['advertiser' | 'admin', string[], string]> = {
   submit: ['advertiser', ['draft'], 'review'],
   withdraw: ['advertiser', ['review'], 'draft'],
+  delete: ['advertiser', ['draft', 'rejected'], 'deleted'],
   pause: ['advertiser', ['approved'], 'paused'],
   resume: ['advertiser', ['paused'], 'approved'],
   revise: ['advertiser', ['rejected'], 'draft'],
